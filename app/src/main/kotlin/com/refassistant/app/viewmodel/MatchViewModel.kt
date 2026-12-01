@@ -44,10 +44,13 @@ import kotlinx.coroutines.launch
 
 enum class ClockColor { RED, GREEN }
 
+/**
+ * State before one run of a clock was started. [count] is that clock's own counter
+ * (injury runs for INJURY, HNC starts for HNC, unused otherwise).
+ */
 data class ClockUndoSnapshot(
     val clockState: StopwatchState,
-    val injuryTimeouts: Int,
-    val hncUsed: Boolean
+    val count: Int
 )
 
 sealed class ClockEffect {
@@ -66,10 +69,10 @@ data class MatchUiState(
     val greenClocks: Map<ClockType, StopwatchState> = ClockType.entries.associateWith { StopwatchState() },
     val redInjuryTimeouts: Int = 0,
     val greenInjuryTimeouts: Int = 0,
-    val redHncUsed: Boolean = false,
-    val greenHncUsed: Boolean = false,
-    val redUndo: Map<ClockType, ClockUndoSnapshot> = emptyMap(),
-    val greenUndo: Map<ClockType, ClockUndoSnapshot> = emptyMap(),
+    val redHncStarts: Int = 0,
+    val greenHncStarts: Int = 0,
+    val redUndo: Map<ClockType, List<ClockUndoSnapshot>> = emptyMap(),
+    val greenUndo: Map<ClockType, List<ClockUndoSnapshot>> = emptyMap(),
     val exhCount: Int = 0,
     val choiceWinner: ChoiceSide = ChoiceSide.NONE,
     val choiceWinnerTook: ChoiceParity = ChoiceParity.ODD,
@@ -253,7 +256,7 @@ class MatchViewModel(
                 currentWeight = if (format == WeightFormat.EXH) WeightClass.EXH else weight,
                 redClocks = freshClocks, greenClocks = freshClocks,
                 redInjuryTimeouts = 0, greenInjuryTimeouts = 0,
-                redHncUsed = false, greenHncUsed = false,
+                redHncStarts = 0, greenHncStarts = 0,
                 redUndo = emptyMap(), greenUndo = emptyMap(),
                 choiceWinner = ChoiceSide.NONE,
                 choiceWinnerTook = ChoiceParity.ODD,
@@ -295,7 +298,7 @@ class MatchViewModel(
                 currentWeight = WeightClass.EXH,
                 redClocks = freshClocks, greenClocks = freshClocks,
                 redInjuryTimeouts = 0, greenInjuryTimeouts = 0,
-                redHncUsed = false, greenHncUsed = false,
+                redHncStarts = 0, greenHncStarts = 0,
                 redUndo = emptyMap(), greenUndo = emptyMap(),
                 choiceWinner = ChoiceSide.NONE,
                 choiceWinnerTook = ChoiceParity.ODD,
@@ -382,7 +385,7 @@ class MatchViewModel(
         val base = state.copy(
             redClocks = freshClocks, greenClocks = freshClocks,
             redInjuryTimeouts = 0, greenInjuryTimeouts = 0,
-            redHncUsed = false, greenHncUsed = false,
+            redHncStarts = 0, greenHncStarts = 0,
             redUndo = emptyMap(), greenUndo = emptyMap()
         )
         return if (state.currentWeight.isExhibition) {
@@ -397,96 +400,131 @@ class MatchViewModel(
         }
     }
 
-    private fun getInjuryTimeouts(state: MatchUiState, color: ClockColor): Int =
+    private fun clocksOf(state: MatchUiState, color: ClockColor) =
+        if (color == ClockColor.RED) state.redClocks else state.greenClocks
+
+    private fun undosOf(state: MatchUiState, color: ClockColor) =
+        if (color == ClockColor.RED) state.redUndo else state.greenUndo
+
+    private fun withClocksAndUndos(
+        state: MatchUiState,
+        color: ClockColor,
+        clocks: Map<ClockType, StopwatchState>,
+        undos: Map<ClockType, List<ClockUndoSnapshot>>
+    ): MatchUiState =
+        if (color == ClockColor.RED) state.copy(redClocks = clocks, redUndo = undos)
+        else state.copy(greenClocks = clocks, greenUndo = undos)
+
+    private fun injuryRunsOf(state: MatchUiState, color: ClockColor): Int =
         if (color == ClockColor.RED) state.redInjuryTimeouts else state.greenInjuryTimeouts
 
-    private fun getHncUsed(state: MatchUiState, color: ClockColor): Boolean =
-        if (color == ClockColor.RED) state.redHncUsed else state.greenHncUsed
+    private fun hncStartsOf(state: MatchUiState, color: ClockColor): Int =
+        if (color == ClockColor.RED) state.redHncStarts else state.greenHncStarts
 
-    private fun setInjuryTimeouts(state: MatchUiState, color: ClockColor, value: Int): MatchUiState =
+    private fun withInjuryRuns(state: MatchUiState, color: ClockColor, value: Int): MatchUiState =
         if (color == ClockColor.RED) state.copy(redInjuryTimeouts = value)
         else state.copy(greenInjuryTimeouts = value)
 
-    private fun setHncUsed(state: MatchUiState, color: ClockColor, value: Boolean): MatchUiState =
-        if (color == ClockColor.RED) state.copy(redHncUsed = value)
-        else state.copy(greenHncUsed = value)
+    private fun withHncStarts(state: MatchUiState, color: ClockColor, value: Int): MatchUiState =
+        if (color == ClockColor.RED) state.copy(redHncStarts = value)
+        else state.copy(greenHncStarts = value)
+
+    /** Timeouts counting toward a default: every injury run, plus one if HNC was used. */
+    private fun injuryTotal(runs: Int, hncStarts: Int): Int = runs + minOf(hncStarts, 1)
+
+    private fun counterOf(state: MatchUiState, color: ClockColor, type: ClockType): Int = when (type) {
+        ClockType.INJURY -> injuryRunsOf(state, color)
+        ClockType.HNC -> hncStartsOf(state, color)
+        else -> 0
+    }
+
+    private fun withCounter(state: MatchUiState, color: ClockColor, type: ClockType, value: Int): MatchUiState =
+        when (type) {
+            ClockType.INJURY -> withInjuryRuns(state, color, value)
+            ClockType.HNC -> withHncStarts(state, color, value)
+            else -> state
+        }
+
+    /** Undo the most recent run of [type]: restore its clock and counter. Null if nothing to undo. */
+    private fun popUndo(state: MatchUiState, color: ClockColor, type: ClockType): MatchUiState? {
+        val undos = undosOf(state, color)
+        val stack = undos[type].orEmpty()
+        val snapshot = stack.lastOrNull() ?: return null
+        val remaining = stack.dropLast(1)
+        val newUndos = if (remaining.isEmpty()) undos - type else undos + (type to remaining)
+        val newClocks = clocksOf(state, color) + (type to snapshot.clockState)
+        return withCounter(withClocksAndUndos(state, color, newClocks, newUndos), color, type, snapshot.count)
+    }
 
     fun toggleClock(color: ClockColor, type: ClockType) {
         val now = SystemClock.elapsedRealtimeNanos()
         var defTriggered = false
+        var injuryUndone = false
         _uiState.update { state ->
-            val clocks = if (color == ClockColor.RED) state.redClocks else state.greenClocks
-            val undos = if (color == ClockColor.RED) state.redUndo else state.greenUndo
+            defTriggered = false
+            injuryUndone = false
+            val clocks = clocksOf(state, color)
             val current = clocks[type] ?: StopwatchState()
             val duration = settings.value.durationFor(type)
             if (!current.isRunning && current.elapsedMs >= duration) return@update state
 
-            val snapshot = ClockUndoSnapshot(
-                clockState = current,
-                injuryTimeouts = getInjuryTimeouts(state, color),
-                hncUsed = getHncUsed(state, color)
-            )
-
             if (current.isRunning) {
-                val updated = current.copy(
+                val stopped = current.copy(
                     elapsedMs = current.elapsedMs + (now - current.startTimeNanos) / 1_000_000,
                     isRunning = false,
                     startTimeNanos = 0L
                 )
-                val newClocks = clocks + (type to updated)
-                val newUndos = undos + (type to snapshot)
-                return@update if (color == ClockColor.RED)
-                    state.copy(redClocks = newClocks, redUndo = newUndos)
-                else state.copy(greenClocks = newClocks, greenUndo = newUndos)
+                return@update withClocksAndUndos(state, color, clocks + (type to stopped), undosOf(state, color))
             }
 
+            // Starting HNC while Injury is running: undo that injury run (shortcut for stop + undo).
             var s = state
-            val injuryBefore = getInjuryTimeouts(s, color)
-            if (type == ClockType.INJURY) {
-                val newCount = injuryBefore + 1
-                s = setInjuryTimeouts(s, color, newCount)
-                if (injuryBefore < 3 && newCount == 3) defTriggered = true
-            } else if (type == ClockType.HNC && !getHncUsed(s, color)) {
-                s = setHncUsed(s, color, true)
-                val newCount = injuryBefore + 1
-                s = setInjuryTimeouts(s, color, newCount)
-                if (injuryBefore < 3 && newCount == 3) defTriggered = true
+            if (type == ClockType.HNC && clocksOf(s, color)[ClockType.INJURY]?.isRunning == true) {
+                popUndo(s, color, ClockType.INJURY)?.let {
+                    s = it
+                    injuryUndone = true
+                }
             }
 
-            val updated = current.copy(isRunning = true, startTimeNanos = now)
-            val newClocks = (if (color == ClockColor.RED) s.redClocks else s.greenClocks) + (type to updated)
-            val newUndos = undos + (type to snapshot)
-            if (color == ClockColor.RED) s.copy(redClocks = newClocks, redUndo = newUndos)
-            else s.copy(greenClocks = newClocks, greenUndo = newUndos)
+            val totalBefore = injuryTotal(injuryRunsOf(s, color), hncStartsOf(s, color))
+            val snapshot = ClockUndoSnapshot(clockState = current, count = counterOf(s, color, type))
+            when (type) {
+                ClockType.INJURY -> s = withInjuryRuns(s, color, injuryRunsOf(s, color) + 1)
+                ClockType.HNC -> {
+                    val starts = hncStartsOf(s, color) + 1
+                    s = withHncStarts(s, color, starts)
+                    if (starts == 2) defTriggered = true
+                }
+                else -> {}
+            }
+            val totalAfter = injuryTotal(injuryRunsOf(s, color), hncStartsOf(s, color))
+            if (totalBefore < 3 && totalAfter >= 3) defTriggered = true
+
+            val running = current.copy(isRunning = true, startTimeNanos = now)
+            val undos = undosOf(s, color)
+            val newUndos = undos + (type to (undos[type].orEmpty() + snapshot))
+            withClocksAndUndos(s, color, clocksOf(s, color) + (type to running), newUndos)
         }
+        if (injuryUndone) viewModelScope.launch { _effects.emit(ClockEffect.Undone(color, ClockType.INJURY)) }
         if (defTriggered) viewModelScope.launch { _effects.emit(ClockEffect.Defaulted) }
     }
 
     fun undoClock(color: ClockColor, type: ClockType) {
         var didUndo = false
         _uiState.update { state ->
-            val undos = if (color == ClockColor.RED) state.redUndo else state.greenUndo
-            val snapshot = undos[type] ?: return@update state
-            didUndo = true
-            val clocks = if (color == ClockColor.RED) state.redClocks else state.greenClocks
-            val newClocks = clocks + (type to snapshot.clockState)
-            val newUndos = undos - type
-            var s = setInjuryTimeouts(state, color, snapshot.injuryTimeouts)
-            s = setHncUsed(s, color, snapshot.hncUsed)
-            if (color == ClockColor.RED) s.copy(redClocks = newClocks, redUndo = newUndos)
-            else s.copy(greenClocks = newClocks, greenUndo = newUndos)
+            val result = popUndo(state, color, type)
+            didUndo = result != null
+            result ?: state
         }
         if (didUndo) viewModelScope.launch { _effects.emit(ClockEffect.Undone(color, type)) }
     }
 
+    /** Reset a clock to zero, clearing its undo history and the dots it produced. */
     fun resetClock(color: ClockColor, type: ClockType) {
         _uiState.update { state ->
-            val clocks = if (color == ClockColor.RED) state.redClocks else state.greenClocks
-            val undos = if (color == ClockColor.RED) state.redUndo else state.greenUndo
-            val newClocks = clocks + (type to StopwatchState())
-            val newUndos = undos - type
-            if (color == ClockColor.RED) state.copy(redClocks = newClocks, redUndo = newUndos)
-            else state.copy(greenClocks = newClocks, greenUndo = newUndos)
+            val newClocks = clocksOf(state, color) + (type to StopwatchState())
+            val newUndos = undosOf(state, color) - type
+            withCounter(withClocksAndUndos(state, color, newClocks, newUndos), color, type, 0)
         }
     }
 

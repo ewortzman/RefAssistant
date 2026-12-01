@@ -44,8 +44,10 @@ class MatchStateRepository(private val context: Context) {
             greenClocks = readClocks(prefs, "green"),
             redInjuryTimeouts = prefs[intPreferencesKey("red_injury_timeouts")] ?: 0,
             greenInjuryTimeouts = prefs[intPreferencesKey("green_injury_timeouts")] ?: 0,
-            redHncUsed = prefs[booleanPreferencesKey("red_hnc_used")] ?: false,
-            greenHncUsed = prefs[booleanPreferencesKey("green_hnc_used")] ?: false,
+            redHncStarts = prefs[intPreferencesKey("red_hnc_starts")]
+                ?: if (prefs[booleanPreferencesKey("red_hnc_used")] == true) 1 else 0,
+            greenHncStarts = prefs[intPreferencesKey("green_hnc_starts")]
+                ?: if (prefs[booleanPreferencesKey("green_hnc_used")] == true) 1 else 0,
             exhCount = prefs[intPreferencesKey("exh_count")] ?: 0,
             choiceWinner = runCatching {
                 ChoiceSide.valueOf(prefs[stringPreferencesKey("choice_winner")] ?: "NONE")
@@ -106,8 +108,8 @@ class MatchStateRepository(private val context: Context) {
             writeClocks(prefs, "green", state.greenClocks)
             prefs[intPreferencesKey("red_injury_timeouts")] = state.redInjuryTimeouts
             prefs[intPreferencesKey("green_injury_timeouts")] = state.greenInjuryTimeouts
-            prefs[booleanPreferencesKey("red_hnc_used")] = state.redHncUsed
-            prefs[booleanPreferencesKey("green_hnc_used")] = state.greenHncUsed
+            prefs[intPreferencesKey("red_hnc_starts")] = state.redHncStarts
+            prefs[intPreferencesKey("green_hnc_starts")] = state.greenHncStarts
             prefs[intPreferencesKey("exh_count")] = state.exhCount
             prefs[stringPreferencesKey("choice_winner")] = state.choiceWinner.name
             prefs[stringPreferencesKey("choice_winner_took")] = state.choiceWinnerTook.name
