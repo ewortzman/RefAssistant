@@ -84,7 +84,11 @@ class MainActivity : ComponentActivity() {
                 AmbientAware { ambientStateUpdate ->
                     val isAmbient = ambientStateUpdate.ambientState is
                             com.google.android.horologist.compose.ambient.AmbientState.Ambient
-                    RootPager(viewModel = viewModel, isAmbient = isAmbient)
+                    RootPager(
+                        viewModel = viewModel,
+                        onExit = { finishAndRemoveTask() },
+                        isAmbient = isAmbient
+                    )
                 }
             }
         }

@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
+fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean = false) {
     val state by viewModel.uiState.collectAsState()
     val tickState = viewModel.tickNanos.collectAsState()
     val tickNanos: () -> Long = remember(tickState) { { tickState.value } }
@@ -182,6 +182,7 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
                 } else {
                     SettingsGateScreen(
                         onOpen = { settingsOpen = true },
+                        onExit = onExit,
                         isAmbient = isAmbient
                     )
                 }
