@@ -38,7 +38,9 @@ object Haptics {
     /** Short, firm click confirming a long press registered. */
     fun longPress(context: Context) {
         val v = vibrator(context) ?: return
-        v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
+        // Predefined effects (EFFECT_HEAVY_CLICK) are silently ignored on some watch vibrators,
+        // so use a plain one-shot.
+        v.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
     fun rolloverWarning(context: Context) {
