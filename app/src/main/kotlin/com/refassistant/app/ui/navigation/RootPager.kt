@@ -17,6 +17,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.refassistant.app.util.Haptics
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.ui.clocks.ClockScreen
 import com.refassistant.app.ui.exhcounter.EventSummaryScreen
@@ -37,6 +39,10 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
     val tickNanos: () -> Long = remember(tickState) { { tickState.value } }
     val settings by viewModel.settings.collectAsState()
     val dimmed by viewModel.dimmed.collectAsState()
+    val context = LocalContext.current
+    val longPressFeedback: () -> Unit = remember(context, settings.hapticsEnabled) {
+        { if (settings.hapticsEnabled) Haptics.longPress(context) }
+    }
 
     val redUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
     val greenUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
@@ -91,6 +97,7 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
                             onToggle = { viewModel.toggleClock(ClockColor.RED, it) },
                             onDoubleTap = { viewModel.undoClock(ClockColor.RED, it) },
                             onReset = { viewModel.resetClock(ClockColor.RED, it) },
+                            onLongPressFeedback = longPressFeedback,
                             isAmbient = isAmbient
                         )
                         1 -> {
@@ -115,6 +122,7 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
                                 onSetFormatAndWeight = viewModel::setFormatAndWeight,
                                 onSetChoice = viewModel::setChoice,
                                 onDismissChoicePrompt = viewModel::dismissChoicePrompt,
+                                onLongPressFeedback = longPressFeedback,
                                 isAmbient = isAmbient
                             )
                         }
@@ -129,6 +137,7 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
                             onToggle = { viewModel.toggleClock(ClockColor.GREEN, it) },
                             onDoubleTap = { viewModel.undoClock(ClockColor.GREEN, it) },
                             onReset = { viewModel.resetClock(ClockColor.GREEN, it) },
+                            onLongPressFeedback = longPressFeedback,
                             isAmbient = isAmbient
                         )
                     }
@@ -152,6 +161,7 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
                         onNewEvent = viewModel::newEvent,
                         onOpenSummary = { summaryOpen = true },
                         confirmReset = settings.confirmResetEnabled,
+                        onLongPressFeedback = longPressFeedback,
                         isAmbient = isAmbient
                     )
                 }

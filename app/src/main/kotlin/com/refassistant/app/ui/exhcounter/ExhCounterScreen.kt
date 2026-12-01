@@ -44,6 +44,7 @@ fun ExhCounterScreen(
     onNewEvent: () -> Unit,
     onOpenSummary: () -> Unit,
     confirmReset: Boolean = true,
+    onLongPressFeedback: () -> Unit = {},
     isAmbient: Boolean = false
 ) {
     var showConfirm by remember { mutableStateOf(false) }
@@ -86,6 +87,7 @@ fun ExhCounterScreen(
                 modifier = if (isAmbient) Modifier else Modifier.combinedClickable(
                     onClick = {},
                     onLongClick = {
+                        onLongPressFeedback()
                         if (confirmReset) showConfirm = true
                         else onReset()
                     }

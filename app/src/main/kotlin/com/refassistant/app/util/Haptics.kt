@@ -35,6 +35,12 @@ object Haptics {
         v.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
+    /** Short, firm click confirming a long press registered. */
+    fun longPress(context: Context) {
+        val v = vibrator(context) ?: return
+        v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
+    }
+
     fun rolloverWarning(context: Context) {
         val v = vibrator(context) ?: return
         val pattern = longArrayOf(0, 80, 60, 80, 60, 200)
