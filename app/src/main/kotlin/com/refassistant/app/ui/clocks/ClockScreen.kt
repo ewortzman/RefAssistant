@@ -2,7 +2,6 @@ package com.refassistant.app.ui.clocks
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.refassistant.app.model.AppSettings
@@ -22,8 +22,11 @@ import com.refassistant.app.model.StopwatchState
 import com.refassistant.app.ui.common.ConfirmDialog
 import com.refassistant.app.viewmodel.ClockColor
 
-private val RedHalo = Color(0xFFE53935)
-private val GreenHalo = Color(0xFF43A047)
+// Same base colors, alpha and fade width as the side gradients on the main (match) screen.
+private val RedHalo = Color.Red
+private val GreenHalo = Color.Green
+private const val HALO_ALPHA = 0.5f
+private val HALO_FADE_WIDTH = 15.dp
 private val RedAccent = Color(0xFFFF8A80)
 private val GreenAccent = Color(0xFF69F0AE)
 
@@ -60,11 +63,18 @@ fun ClockScreen(
     ) {
         if (!isAmbient) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val stroke = 8.dp.toPx()
-                drawCircle(
-                    color = haloColor,
-                    radius = size.minDimension / 2f - stroke / 2f,
-                    style = Stroke(width = stroke)
+                val radius = size.minDimension / 2f
+                val fadeStart = (1f - HALO_FADE_WIDTH.toPx() / radius).coerceIn(0f, 1f)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            fadeStart to Color.Transparent,
+                            1f to haloColor.copy(alpha = HALO_ALPHA)
+                        ),
+                        center = center,
+                        radius = radius
+                    )
                 )
             }
         }
