@@ -141,8 +141,10 @@ class MatchViewModel(
         viewModelScope.launch {
             val restored = stateRepo.loadOnce()
             if (restored != null) {
-                _uiState.value = restored
+                _uiState.value = stampActiveDual(restored)
                 startingWeight = restored.matchOrder.firstOrNull()?.label ?: "106"
+            } else {
+                _uiState.update { stampActiveDual(it) }
             }
             _initialized.value = true
         }
@@ -308,7 +310,20 @@ class MatchViewModel(
     /** Reset event: clears dual history, Exhibition count, and all dual state. */
     fun newEvent() {
         startingWeight = "106"
-        _uiState.value = MatchUiState()
+        _uiState.value = stampActiveDual(MatchUiState())
+    }
+
+    /**
+     * The default state has an active (non-Exhibition) dual but no start timestamp, which hides the
+     * End Dual button until a format is picked. Stamp it so the first dual behaves like later ones.
+     */
+    private fun stampActiveDual(state: MatchUiState): MatchUiState {
+        if (state.currentWeight.isExhibition || state.dualStartedAtEpochMs > 0L) return state
+        val now = System.currentTimeMillis()
+        return state.copy(
+            dualStartedAtEpochMs = now,
+            eventStartedAtEpochMs = if (state.eventStartedAtEpochMs == 0L) now else state.eventStartedAtEpochMs
+        )
     }
 
     fun setChoice(winner: ChoiceSide, took: ChoiceParity) {
