@@ -2,6 +2,10 @@ package com.refassistant.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import com.refassistant.app.ui.clocks.DimmedClockView
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -29,8 +33,10 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
     val state by viewModel.uiState.collectAsState()
-    val tickNanos by viewModel.tickNanos.collectAsState()
+    val tickState = viewModel.tickNanos.collectAsState()
+    val tickNanos: () -> Long = remember(tickState) { { tickState.value } }
     val settings by viewModel.settings.collectAsState()
+    val dimmed by viewModel.dimmed.collectAsState()
 
     val redUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
     val greenUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
@@ -61,6 +67,7 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
         summaryOpen = false
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     VerticalPager(
         state = verticalPagerState,
         userScrollEnabled = !isAmbient && !settingsOpen && !summaryOpen
@@ -157,6 +164,8 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
                         onToggleConfirm = viewModel::setConfirmResetEnabled,
                         onToggleTeamScore = viewModel::setTeamScoreTrackingEnabled,
                         onChangeDuration = viewModel::setClockDuration,
+                        onChangeDimAfter = viewModel::setDimAfter,
+                        onChangeDimBrightness = viewModel::setDimBrightness,
                         onToggleFormat = viewModel::setFormatEnabled,
                         isAmbient = false
                     )
@@ -168,6 +177,16 @@ fun RootPager(viewModel: MatchViewModel, isAmbient: Boolean = false) {
                 }
             }
         }
+    }
+
+    if (dimmed && !isAmbient) {
+        DimmedClockView(
+            redClocks = state.redClocks,
+            greenClocks = state.greenClocks,
+            settings = settings,
+            tickNanos = tickNanos
+        )
+    }
     }
 }
 

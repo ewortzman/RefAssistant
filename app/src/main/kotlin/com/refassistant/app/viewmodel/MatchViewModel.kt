@@ -1,6 +1,7 @@
 package com.refassistant.app.viewmodel
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -31,6 +32,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -98,8 +102,29 @@ class MatchViewModel(
     private val _uiState = MutableStateFlow(MatchUiState())
     val uiState: StateFlow<MatchUiState> = _uiState.asStateFlow()
 
-    private val _tickNanos = MutableStateFlow(System.nanoTime())
+    private val _tickNanos = MutableStateFlow(SystemClock.elapsedRealtimeNanos())
     val tickNanos: StateFlow<Long> = _tickNanos.asStateFlow()
+
+    /** True while any clock is running. Drives keep-screen-on so the screen can sleep otherwise. */
+    val clockRunning: StateFlow<Boolean> = _uiState
+        .map { state ->
+            state.redClocks.values.any { it.isRunning } ||
+                state.greenClocks.values.any { it.isRunning }
+        }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val interaction = MutableStateFlow(0L)
+    private val _dimmed = MutableStateFlow(false)
+
+    /** True when a clock is running and the user has been idle for the configured dim delay. */
+    val dimmed: StateFlow<Boolean> = _dimmed.asStateFlow()
+
+    /** Call on any user touch/key/rotary input. Wakes from dim and restarts the idle timer. */
+    fun noteInteraction() {
+        _dimmed.value = false
+        interaction.value = interaction.value + 1
+    }
 
     val settings: StateFlow<AppSettings> = settingsRepo.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -122,20 +147,34 @@ class MatchViewModel(
             _initialized.value = true
         }
 
-        // Tick loop: only runs when at least one clock is running, and checks every 100ms
+        // Tick loop: only runs while a clock is running. Wakes once per displayed-second boundary
+        // of the soonest-changing running clock, so the display and expiry stay in sync at ~1 wakeup/s.
         viewModelScope.launch {
             while (true) {
                 if (anyClockRunning()) {
-                    val now = System.nanoTime()
+                    val now = SystemClock.elapsedRealtimeNanos()
                     _tickNanos.value = now
                     autoStopExpired(now)
-                    delay(100)
+                    delay(nextTickDelayMs(now))
                 } else {
                     // Wait for state change that makes any clock run
                     _uiState.first { state ->
                         state.redClocks.values.any { it.isRunning } ||
                             state.greenClocks.values.any { it.isRunning }
                     }
+                }
+            }
+        }
+
+        // Dim after idle while a clock runs; any interaction or clock stop restarts the timer.
+        viewModelScope.launch {
+            val dimAfter = settings.map { it.dimAfterMs }.distinctUntilChanged()
+            combine(clockRunning, interaction, dimAfter) { running, _, after -> running to after }
+                .collectLatest { (running, after) ->
+                _dimmed.value = false
+                if (running) {
+                    delay(after)
+                    _dimmed.value = true
                 }
             }
         }
@@ -149,6 +188,21 @@ class MatchViewModel(
                 .distinctUntilChanged()
                 .collect {}
         }
+    }
+
+    /** Ms until the next displayed second changes on any running clock (plus a small margin). */
+    private fun nextTickDelayMs(now: Long): Long {
+        val state = _uiState.value
+        var next = 1000L
+        for (clocks in listOf(state.redClocks, state.greenClocks)) {
+            for ((type, sw) in clocks) {
+                if (!sw.isRunning) continue
+                val frac = sw.remainingMs(settings.value.durationFor(type), now) % 1000
+                val d = if (frac == 0L) 1000L else frac
+                if (d < next) next = d
+            }
+        }
+        return next + TICK_MARGIN_MS
     }
 
     private fun anyClockRunning(): Boolean {
@@ -343,7 +397,7 @@ class MatchViewModel(
         else state.copy(greenHncUsed = value)
 
     fun toggleClock(color: ClockColor, type: ClockType) {
-        val now = System.nanoTime()
+        val now = SystemClock.elapsedRealtimeNanos()
         var defTriggered = false
         _uiState.update { state ->
             val clocks = if (color == ClockColor.RED) state.redClocks else state.greenClocks
@@ -449,6 +503,14 @@ class MatchViewModel(
         viewModelScope.launch { settingsRepo.setDuration(type, ms) }
     }
 
+    fun setDimAfter(ms: Long) {
+        viewModelScope.launch { settingsRepo.setDimAfter(ms) }
+    }
+
+    fun setDimBrightness(percent: Int) {
+        viewModelScope.launch { settingsRepo.setDimBrightness(percent) }
+    }
+
     fun setFormatEnabled(format: WeightFormat, enabled: Boolean) {
         val current = settings.value.enabledFormats
         val updated = if (enabled) current + format else current - format
@@ -456,6 +518,8 @@ class MatchViewModel(
     }
 
     companion object {
+        private const val TICK_MARGIN_MS = 5L
+
         fun factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 MatchViewModel(

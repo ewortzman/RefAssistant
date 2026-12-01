@@ -1,6 +1,8 @@
 package com.refassistant.app.ui.clocks
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,14 +22,16 @@ import com.refassistant.app.model.StopwatchState
 import com.refassistant.app.ui.common.ConfirmDialog
 import com.refassistant.app.viewmodel.ClockColor
 
-private val DeepRed = Color(0xFFB71C1C)
-private val DeepGreen = Color(0xFF1B5E20)
+private val RedHalo = Color(0xFFE53935)
+private val GreenHalo = Color(0xFF43A047)
+private val RedAccent = Color(0xFFFF8A80)
+private val GreenAccent = Color(0xFF69F0AE)
 
 @Composable
 fun ClockScreen(
     color: ClockColor,
     clocks: Map<ClockType, StopwatchState>,
-    tickNanos: Long,
+    tickNanos: () -> Long,
     injuryTimeouts: Int,
     hncUsed: Boolean,
     settings: AppSettings,
@@ -37,8 +41,8 @@ fun ClockScreen(
     onReset: (ClockType) -> Unit,
     isAmbient: Boolean = false
 ) {
-    val bgColor = if (isAmbient) Color.Black
-        else if (color == ClockColor.RED) DeepRed else DeepGreen
+    val haloColor = if (color == ClockColor.RED) RedHalo else GreenHalo
+    val accent = if (color == ClockColor.RED) RedAccent else GreenAccent
     val quadrantSize = 80.dp
     var confirmResetType by remember { mutableStateOf<ClockType?>(null) }
 
@@ -52,8 +56,18 @@ fun ClockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(Color.Black)
     ) {
+        if (!isAmbient) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val stroke = 8.dp.toPx()
+                drawCircle(
+                    color = haloColor,
+                    radius = size.minDimension / 2f - stroke / 2f,
+                    style = Stroke(width = stroke)
+                )
+            }
+        }
         StopwatchQuadrant(
             clockType = ClockType.BLOOD,
             stopwatchState = clocks[ClockType.BLOOD] ?: StopwatchState(),
@@ -63,6 +77,7 @@ fun ClockScreen(
             onDoubleTap = { if (!isAmbient) onDoubleTap(ClockType.BLOOD) },
             onLongPress = { handleLongPress(ClockType.BLOOD) },
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.BLOOD] ?: 0,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -80,6 +95,7 @@ fun ClockScreen(
             onLongPress = { handleLongPress(ClockType.INJURY) },
             injuryTimeouts = injuryTimeouts,
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.INJURY] ?: 0,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -96,6 +112,7 @@ fun ClockScreen(
             onDoubleTap = { if (!isAmbient) onDoubleTap(ClockType.RECOVERY) },
             onLongPress = { handleLongPress(ClockType.RECOVERY) },
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.RECOVERY] ?: 0,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -113,6 +130,7 @@ fun ClockScreen(
             onLongPress = { handleLongPress(ClockType.HNC) },
             hncUsed = hncUsed,
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.HNC] ?: 0,
             modifier = Modifier
                 .align(Alignment.CenterStart)

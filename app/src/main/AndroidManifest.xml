@@ -4,6 +4,7 @@
     <uses-feature android:name="android.hardware.type.watch" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:allowBackup="true"
@@ -23,9 +24,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:keepScreenOn="true"
-            android:taskAffinity=""
-            android:turnScreenOn="true">
+            android:taskAffinity="">
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

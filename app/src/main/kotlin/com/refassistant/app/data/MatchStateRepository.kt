@@ -1,6 +1,7 @@
 package com.refassistant.app.data
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -124,7 +125,7 @@ class MatchStateRepository(private val context: Context) {
         prefix: String,
         clocks: Map<ClockType, StopwatchState>
     ) {
-        val now = System.nanoTime()
+        val now = SystemClock.elapsedRealtimeNanos()
         clocks.forEach { (type, sw) ->
             val elapsed = sw.displayElapsedMs(now)
             prefs[longPreferencesKey("${prefix}_${type.name}_elapsed")] = elapsed

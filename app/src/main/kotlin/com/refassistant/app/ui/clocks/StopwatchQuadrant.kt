@@ -39,17 +39,20 @@ fun StopwatchQuadrant(
     clockType: ClockType,
     stopwatchState: StopwatchState,
     durationMs: Long,
-    tickNanos: Long,
+    tickNanos: () -> Long,
     onTap: () -> Unit,
     onDoubleTap: () -> Unit,
     onLongPress: () -> Unit,
     injuryTimeouts: Int = 0,
     hncUsed: Boolean = false,
     isAmbient: Boolean = false,
+    accent: Color = Color.White,
     undoPulseKey: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    val remainingMs = stopwatchState.remainingMs(durationMs, tickNanos)
+    // Read the tick only while running so idle quadrants never recompose on ticks.
+    val now = if (stopwatchState.isRunning) tickNanos() else 0L
+    val remainingMs = stopwatchState.remainingMs(durationMs, now)
     val expired = remainingMs == 0L && stopwatchState.elapsedMs > 0L
     val isDefault = clockType == ClockType.INJURY && injuryTimeouts >= 3
     val timeColor = if (isAmbient) {
@@ -62,7 +65,7 @@ fun StopwatchQuadrant(
             else -> Color.White
         }
     }
-    val iconTint = if (isAmbient) Color.Gray else Color.White
+    val iconTint = if (isAmbient) Color.Gray else accent
 
     val undoAlpha = remember { Animatable(0f) }
     LaunchedEffect(undoPulseKey) {

@@ -20,19 +20,54 @@ import com.refassistant.app.viewmodel.MatchViewModel
 
 class MainActivity : ComponentActivity() {
 
+    private var viewModelRef: MatchViewModel? = null
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        viewModelRef?.noteInteraction()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+        viewModelRef?.noteInteraction()
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        viewModelRef?.noteInteraction()
+        return super.dispatchKeyEvent(event)
+    }
+
     @OptIn(ExperimentalHorologistApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContent {
             RefAssistantTheme {
                 val viewModel: MatchViewModel = viewModel(
                     factory = MatchViewModel.factory(application)
                 )
+                viewModelRef = viewModel
                 val context = LocalContext.current
+                val dimmed by viewModel.dimmed.collectAsState()
                 val settings by viewModel.settings.collectAsState()
+
+                // Drop screen brightness while dimmed; restore system default otherwise.
+                LaunchedEffect(dimmed, settings.dimBrightnessPercent) {
+                    val attrs = window.attributes
+                    attrs.screenBrightness = if (dimmed) settings.dimBrightnessPercent / 100f
+                        else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    window.attributes = attrs
+                }
+
+                // Keep the screen on only while a clock is running; otherwise let it sleep
+                // (ambient mode / system timeout) to save battery.
+                LaunchedEffect(viewModel) {
+                    viewModel.clockRunning.collect { running ->
+                        if (running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
 
                 LaunchedEffect(viewModel) {
                     viewModel.effects.collect { effect ->
