@@ -44,7 +44,7 @@ fun StopwatchQuadrant(
     onDoubleTap: () -> Unit,
     onLongPress: () -> Unit,
     injuryTimeouts: Int = 0,
-    hncUsed: Boolean = false,
+    hncStarts: Int = 0,
     isAmbient: Boolean = false,
     accent: Color = Color.White,
     undoPulseKey: Int = 0,
@@ -54,7 +54,11 @@ fun StopwatchQuadrant(
     val now = if (stopwatchState.isRunning) tickNanos() else 0L
     val remainingMs = stopwatchState.remainingMs(durationMs, now)
     val expired = remainingMs == 0L && stopwatchState.elapsedMs > 0L
-    val isDefault = clockType == ClockType.INJURY && injuryTimeouts >= 3
+    // HNC counts as one injury timeout (shown on the Injury clock in its own color).
+    val hncDots = minOf(hncStarts, 1)
+    val injuryTotal = injuryTimeouts + hncDots
+    val isDefault = (clockType == ClockType.INJURY && injuryTotal >= 3) ||
+        (clockType == ClockType.HNC && hncStarts >= 2)
     val timeColor = if (isAmbient) {
         if (stopwatchState.elapsedMs > 0L || stopwatchState.isRunning) Color.White else Color.DarkGray
     } else {
@@ -160,22 +164,15 @@ fun StopwatchQuadrant(
             color = timeColor
         )
         when (clockType) {
-            ClockType.INJURY -> {
-                if (injuryTimeouts >= 3) {
-                    Text(
-                        text = "DEF",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.Red
-                    )
-                } else if (injuryTimeouts > 0) {
-                    DotRow(count = injuryTimeouts)
-                } else {
-                    Spacer(Modifier.height(6.dp))
-                }
+            ClockType.INJURY -> when {
+                injuryTotal >= 3 -> DefLabel()
+                injuryTotal > 0 -> DotRow(injuryDots = injuryTimeouts, hncDots = hncDots)
+                else -> Spacer(Modifier.height(6.dp))
             }
-            ClockType.HNC -> {
-                if (hncUsed) DotRow(count = 1) else Spacer(Modifier.height(6.dp))
+            ClockType.HNC -> when {
+                hncStarts >= 2 -> DefLabel()
+                hncStarts == 1 -> DotRow(injuryDots = 0, hncDots = 1)
+                else -> Spacer(Modifier.height(6.dp))
             }
             else -> Spacer(Modifier.height(6.dp))
         }
@@ -183,16 +180,29 @@ fun StopwatchQuadrant(
 }
 
 @Composable
-private fun DotRow(count: Int) {
+private fun DefLabel() {
+    Text(
+        text = "DEF",
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color.Red
+    )
+}
+
+private val HncDotColor = Color(0xFFB388FF)
+
+@Composable
+private fun DotRow(injuryDots: Int, hncDots: Int) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.height(6.dp)
     ) {
-        repeat(count) {
-            Canvas(modifier = Modifier.size(4.dp)) {
-                drawCircle(Color.White)
-            }
+        repeat(injuryDots) {
+            Canvas(modifier = Modifier.size(4.dp)) { drawCircle(Color.White) }
+        }
+        repeat(hncDots) {
+            Canvas(modifier = Modifier.size(4.dp)) { drawCircle(HncDotColor) }
         }
     }
 }
