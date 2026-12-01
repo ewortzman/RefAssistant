@@ -5,6 +5,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,8 +101,12 @@ fun BoutOutcomePicker(
             }
             BoutOutcome.entries
                 .filter { it != BoutOutcome.DOUBLE_FORFEIT }
-                .forEach { outcome ->
+                .forEachIndexed { index, outcome ->
                     item { OutcomeRow(outcome, onSelect) }
+                    // Double-line divider between the main results (Fall/Tech/Maj/Dec) and the rest
+                    if (index == PRIMARY_OUTCOME_COUNT - 1) {
+                        item { DoubleDivider() }
+                    }
                 }
             item {
                 Button(
@@ -119,6 +124,26 @@ fun BoutOutcomePicker(
     }
 }
 
+/** Number of leading outcomes (Fall, Tech, Maj, Dec) shown above the divider. */
+private const val PRIMARY_OUTCOME_COUNT = 4
+
+@Composable
+private fun DoubleDivider() {
+    Column(
+        modifier = Modifier.fillMaxWidth(0.85f).padding(vertical = 3.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        repeat(2) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.Gray)
+            )
+        }
+    }
+}
+
 @Composable
 private fun OutcomeRow(outcome: BoutOutcome, onSelect: (ChoiceSide, BoutOutcome) -> Unit) {
     Row(
@@ -126,14 +151,15 @@ private fun OutcomeRow(outcome: BoutOutcome, onSelect: (ChoiceSide, BoutOutcome)
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val label = "${outcome.shortLabel} - ${outcome.teamPoints}"
         SideButton(
-            label = outcome.shortLabel,
+            label = label,
             color = Color(0xFFB71C1C),
             onClick = { onSelect(ChoiceSide.RED, outcome) },
             modifier = Modifier.weight(1f)
         )
         SideButton(
-            label = outcome.shortLabel,
+            label = label,
             color = Color(0xFF1B5E20),
             onClick = { onSelect(ChoiceSide.GREEN, outcome) },
             modifier = Modifier.weight(1f)
