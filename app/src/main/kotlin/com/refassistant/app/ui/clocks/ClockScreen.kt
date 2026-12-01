@@ -42,6 +42,7 @@ fun ClockScreen(
     onToggle: (ClockType) -> Unit,
     onDoubleTap: (ClockType) -> Unit,
     onReset: (ClockType) -> Unit,
+    onLongPressFeedback: () -> Unit = {},
     isAmbient: Boolean = false
 ) {
     val haloColor = if (color == ClockColor.RED) RedHalo else GreenHalo
@@ -51,6 +52,7 @@ fun ClockScreen(
 
     val handleLongPress: (ClockType) -> Unit = { type ->
         if (!isAmbient) {
+            onLongPressFeedback()
             if (settings.confirmResetEnabled) confirmResetType = type
             else onReset(type)
         }

@@ -63,6 +63,7 @@ fun MatchScreen(
     onSetFormatAndWeight: (WeightFormat, WeightClass) -> Unit,
     onSetChoice: (ChoiceSide, ChoiceParity) -> Unit,
     onDismissChoicePrompt: () -> Unit,
+    onLongPressFeedback: () -> Unit = {},
     isAmbient: Boolean = false
 ) {
     var showPicker by remember { mutableStateOf(false) }
@@ -247,7 +248,10 @@ fun MatchScreen(
                     textAlign = TextAlign.Center,
                     modifier = if (isAmbient) Modifier else Modifier.combinedClickable(
                         onClick = {},
-                        onLongClick = { showPicker = true }
+                        onLongClick = {
+                            onLongPressFeedback()
+                            showPicker = true
+                        }
                     )
                 )
                 Spacer(Modifier.width(4.dp))
