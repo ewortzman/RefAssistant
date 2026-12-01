@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -33,6 +34,8 @@ class SettingsRepository(private val context: Context) {
             injuryDurationMs = prefs[INJURY_MS] ?: ClockType.INJURY.defaultDurationMs,
             recoveryDurationMs = prefs[RECOVERY_MS] ?: ClockType.RECOVERY.defaultDurationMs,
             hncDurationMs = prefs[HNC_MS] ?: ClockType.HNC.defaultDurationMs,
+            dimAfterMs = prefs[DIM_AFTER_MS] ?: AppSettings.DEFAULT_DIM_AFTER_MS,
+            dimBrightnessPercent = prefs[DIM_BRIGHTNESS] ?: AppSettings.DEFAULT_DIM_BRIGHTNESS_PERCENT,
             enabledFormats = enabled
         )
     }
@@ -59,6 +62,14 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[key] = ms }
     }
 
+    suspend fun setDimAfter(ms: Long) {
+        context.settingsDataStore.edit { it[DIM_AFTER_MS] = ms }
+    }
+
+    suspend fun setDimBrightness(percent: Int) {
+        context.settingsDataStore.edit { it[DIM_BRIGHTNESS] = percent }
+    }
+
     suspend fun setEnabledFormats(formats: Set<WeightFormat>) {
         val value = formats.joinToString(",") { it.name }
         context.settingsDataStore.edit { it[ENABLED_FORMATS] = value }
@@ -72,6 +83,8 @@ class SettingsRepository(private val context: Context) {
         private val INJURY_MS = longPreferencesKey("injury_ms")
         private val RECOVERY_MS = longPreferencesKey("recovery_ms")
         private val HNC_MS = longPreferencesKey("hnc_ms")
+        private val DIM_AFTER_MS = longPreferencesKey("dim_after_ms")
+        private val DIM_BRIGHTNESS = intPreferencesKey("dim_brightness_percent")
         private val ENABLED_FORMATS = stringPreferencesKey("enabled_formats")
     }
 }

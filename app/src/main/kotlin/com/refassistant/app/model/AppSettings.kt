@@ -8,6 +8,8 @@ data class AppSettings(
     val injuryDurationMs: Long = 90_000L,
     val recoveryDurationMs: Long = 120_000L,
     val hncDurationMs: Long = 300_000L,
+    val dimAfterMs: Long = DEFAULT_DIM_AFTER_MS,
+    val dimBrightnessPercent: Int = DEFAULT_DIM_BRIGHTNESS_PERCENT,
     val enabledFormats: Set<WeightFormat> = DEFAULT_ENABLED_FORMATS
 ) {
     fun durationFor(type: ClockType): Long = when (type) {
@@ -35,6 +37,8 @@ data class AppSettings(
     }
 
     companion object {
+        const val DEFAULT_DIM_AFTER_MS = 10_000L
+        const val DEFAULT_DIM_BRIGHTNESS_PERCENT = 5
         val DEFAULT_ENABLED_FORMATS: Set<WeightFormat> = WeightFormat.entries
             .filter { it != WeightFormat.EXH }
             .toSet()

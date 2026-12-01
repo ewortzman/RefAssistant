@@ -45,6 +45,8 @@ fun SettingsScreen(
     onToggleConfirm: (Boolean) -> Unit,
     onToggleTeamScore: (Boolean) -> Unit,
     onChangeDuration: (ClockType, Long) -> Unit,
+    onChangeDimAfter: (Long) -> Unit,
+    onChangeDimBrightness: (Int) -> Unit,
     onToggleFormat: (WeightFormat, Boolean) -> Unit,
     isAmbient: Boolean = false
 ) {
@@ -131,6 +133,39 @@ fun SettingsScreen(
         }
         item {
             Text(
+                text = "Display",
+                style = MaterialTheme.typography.caption1,
+                color = Color.Gray,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
+            )
+        }
+        item {
+            StepperRow(
+                label = "Dim after",
+                valueText = "${settings.dimAfterMs / 1000}s",
+                onMinus = {
+                    onChangeDimAfter((settings.dimAfterMs - DIM_AFTER_STEP_MS).coerceAtLeast(DIM_AFTER_MIN_MS))
+                },
+                onPlus = {
+                    onChangeDimAfter((settings.dimAfterMs + DIM_AFTER_STEP_MS).coerceAtMost(DIM_AFTER_MAX_MS))
+                }
+            )
+        }
+        item {
+            StepperRow(
+                label = "Dim level",
+                valueText = "${settings.dimBrightnessPercent}%",
+                onMinus = {
+                    onChangeDimBrightness((settings.dimBrightnessPercent - DIM_LEVEL_STEP).coerceAtLeast(DIM_LEVEL_MIN))
+                },
+                onPlus = {
+                    onChangeDimBrightness((settings.dimBrightnessPercent + DIM_LEVEL_STEP).coerceAtMost(DIM_LEVEL_MAX))
+                }
+            )
+        }
+        item {
+            Text(
                 text = "Weight formats",
                 style = MaterialTheme.typography.caption1,
                 color = Color.Gray,
@@ -154,6 +189,53 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+private const val DIM_AFTER_STEP_MS = 5_000L
+private const val DIM_AFTER_MIN_MS = 5_000L
+private const val DIM_AFTER_MAX_MS = 60_000L
+private const val DIM_LEVEL_STEP = 5
+private const val DIM_LEVEL_MIN = 5
+private const val DIM_LEVEL_MAX = 50
+
+@Composable
+private fun StepperRow(
+    label: String,
+    valueText: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit
+) {
+    Chip(
+        onClick = {},
+        label = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(label, style = MaterialTheme.typography.body2)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = onMinus,
+                        modifier = Modifier.size(28.dp),
+                        colors = ButtonDefaults.secondaryButtonColors()
+                    ) { Text("−", style = MaterialTheme.typography.caption1) }
+                    Text(
+                        text = valueText,
+                        style = MaterialTheme.typography.body2,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                    Button(
+                        onClick = onPlus,
+                        modifier = Modifier.size(28.dp),
+                        colors = ButtonDefaults.secondaryButtonColors()
+                    ) { Text("+", style = MaterialTheme.typography.caption1) }
+                }
+            }
+        },
+        colors = ChipDefaults.secondaryChipColors(),
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable

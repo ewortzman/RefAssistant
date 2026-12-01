@@ -1,5 +1,6 @@
 package com.refassistant.app.ui.clocks
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.refassistant.app.model.AppSettings
@@ -20,14 +22,19 @@ import com.refassistant.app.model.StopwatchState
 import com.refassistant.app.ui.common.ConfirmDialog
 import com.refassistant.app.viewmodel.ClockColor
 
-private val DeepRed = Color(0xFFB71C1C)
-private val DeepGreen = Color(0xFF1B5E20)
+// Same base colors, alpha and fade width as the side gradients on the main (match) screen.
+private val RedHalo = Color.Red
+private val GreenHalo = Color.Green
+private const val HALO_ALPHA = 0.5f
+private val HALO_FADE_WIDTH = 15.dp
+private val RedAccent = Color(0xFFFF8A80)
+private val GreenAccent = Color(0xFF69F0AE)
 
 @Composable
 fun ClockScreen(
     color: ClockColor,
     clocks: Map<ClockType, StopwatchState>,
-    tickNanos: Long,
+    tickNanos: () -> Long,
     injuryTimeouts: Int,
     hncUsed: Boolean,
     settings: AppSettings,
@@ -37,8 +44,8 @@ fun ClockScreen(
     onReset: (ClockType) -> Unit,
     isAmbient: Boolean = false
 ) {
-    val bgColor = if (isAmbient) Color.Black
-        else if (color == ClockColor.RED) DeepRed else DeepGreen
+    val haloColor = if (color == ClockColor.RED) RedHalo else GreenHalo
+    val accent = if (color == ClockColor.RED) RedAccent else GreenAccent
     val quadrantSize = 80.dp
     var confirmResetType by remember { mutableStateOf<ClockType?>(null) }
 
@@ -52,8 +59,25 @@ fun ClockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(Color.Black)
     ) {
+        if (!isAmbient) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val radius = size.minDimension / 2f
+                val fadeStart = (1f - HALO_FADE_WIDTH.toPx() / radius).coerceIn(0f, 1f)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            fadeStart to Color.Transparent,
+                            1f to haloColor.copy(alpha = HALO_ALPHA)
+                        ),
+                        center = center,
+                        radius = radius
+                    )
+                )
+            }
+        }
         StopwatchQuadrant(
             clockType = ClockType.BLOOD,
             stopwatchState = clocks[ClockType.BLOOD] ?: StopwatchState(),
@@ -63,6 +87,7 @@ fun ClockScreen(
             onDoubleTap = { if (!isAmbient) onDoubleTap(ClockType.BLOOD) },
             onLongPress = { handleLongPress(ClockType.BLOOD) },
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.BLOOD] ?: 0,
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -80,6 +105,7 @@ fun ClockScreen(
             onLongPress = { handleLongPress(ClockType.INJURY) },
             injuryTimeouts = injuryTimeouts,
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.INJURY] ?: 0,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -96,6 +122,7 @@ fun ClockScreen(
             onDoubleTap = { if (!isAmbient) onDoubleTap(ClockType.RECOVERY) },
             onLongPress = { handleLongPress(ClockType.RECOVERY) },
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.RECOVERY] ?: 0,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -113,6 +140,7 @@ fun ClockScreen(
             onLongPress = { handleLongPress(ClockType.HNC) },
             hncUsed = hncUsed,
             isAmbient = isAmbient,
+            accent = accent,
             undoPulseKey = undoPulseKeys[ClockType.HNC] ?: 0,
             modifier = Modifier
                 .align(Alignment.CenterStart)
