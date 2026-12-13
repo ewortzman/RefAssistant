@@ -39,7 +39,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun BoutOutcomePicker(
     onSelect: (ChoiceSide, BoutOutcome) -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    title: String = "Result",
+    skipLabel: String = "Skip"
 ) {
     val listState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
@@ -65,7 +67,7 @@ fun BoutOutcomePicker(
         ) {
             item {
                 Text(
-                    text = "Result",
+                    text = title,
                     style = MaterialTheme.typography.title3,
                     color = Color.White,
                     textAlign = TextAlign.Center,
@@ -113,7 +115,7 @@ fun BoutOutcomePicker(
                         .height(28.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Skip", style = MaterialTheme.typography.caption1)
+                    Text(skipLabel, style = MaterialTheme.typography.caption1)
                 }
             }
         }

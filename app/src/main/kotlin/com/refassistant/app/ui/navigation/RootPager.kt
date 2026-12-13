@@ -24,6 +24,7 @@ import com.refassistant.app.ui.clocks.ClockScreen
 import com.refassistant.app.ui.exhcounter.DualDetailScreen
 import com.refassistant.app.ui.exhcounter.EventSummaryScreen
 import com.refassistant.app.ui.exhcounter.ExhCounterScreen
+import com.refassistant.app.ui.main.BoutOutcomePicker
 import com.refassistant.app.ui.main.MatchScreen
 import com.refassistant.app.ui.settings.SettingsGateScreen
 import com.refassistant.app.ui.settings.SettingsScreen
@@ -63,6 +64,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     var settingsOpen by remember { mutableStateOf(false) }
     var summaryOpen by remember { mutableStateOf(false) }
     var reviewDualIndex by remember { mutableStateOf<Int?>(null) }
+    var editingBoutIndex by remember { mutableStateOf<Int?>(null) }
     val verticalPagerState = rememberPagerState(initialPage = 0) { 3 }
 
     // Close settings when pager moves away from the settings gate page
@@ -72,12 +74,15 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
             if (page != 1) {
                 summaryOpen = false
                 reviewDualIndex = null
+                editingBoutIndex = null
             }
         }
     }
 
     BackHandler(enabled = settingsOpen || summaryOpen) {
-        if (reviewDualIndex != null) {
+        if (editingBoutIndex != null) {
+            editingBoutIndex = null
+        } else if (reviewDualIndex != null) {
             reviewDualIndex = null
         } else {
             settingsOpen = false
@@ -161,10 +166,24 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
             }
             1 -> {
                 val reviewDual = reviewDualIndex?.let { state.eventHistory.getOrNull(it) }
-                if (summaryOpen && !isAmbient && reviewDual != null) {
+                val editingBout = editingBoutIndex?.let { reviewDual?.results?.getOrNull(it) }
+                if (summaryOpen && !isAmbient && reviewDual != null && editingBout != null) {
+                    BoutOutcomePicker(
+                        title = "${editingBout.weight} result",
+                        skipLabel = "Cancel",
+                        onSelect = { winner, outcome ->
+                            viewModel.editDualResult(
+                                reviewDualIndex ?: 0, editingBoutIndex ?: 0, winner, outcome
+                            )
+                            editingBoutIndex = null
+                        },
+                        onSkip = { editingBoutIndex = null }
+                    )
+                } else if (summaryOpen && !isAmbient && reviewDual != null) {
                     DualDetailScreen(
                         number = (reviewDualIndex ?: 0) + 1,
                         dual = reviewDual,
+                        onEditBout = { editingBoutIndex = it },
                         onDismiss = { reviewDualIndex = null }
                     )
                 } else if (summaryOpen && !isAmbient) {

@@ -50,6 +50,7 @@ private val GreenAccent = Color(0xFF69F0AE)
 fun DualDetailScreen(
     number: Int,
     dual: DualSummary,
+    onEditBout: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val listState = rememberScalingLazyListState()
@@ -104,8 +105,8 @@ fun DualDetailScreen(
                     )
                 }
             } else {
-                dual.results.forEach { result ->
-                    item { BoutCard(result) }
+                dual.results.forEachIndexed { index, result ->
+                    item { BoutCard(result, onClick = { onEditBout(index) }) }
                 }
             }
         }
@@ -113,7 +114,7 @@ fun DualDetailScreen(
 }
 
 @Composable
-private fun BoutCard(result: BoutResult) {
+private fun BoutCard(result: BoutResult, onClick: () -> Unit) {
     val tint = when {
         result.skipped -> SkippedTint
         result.noContest || result.winner == ChoiceSide.NONE -> NoContestTint
@@ -125,7 +126,7 @@ private fun BoutCard(result: BoutResult) {
         else -> result.outcome!!.label
     }
     Card(
-        onClick = {},
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
         backgroundPainter = CardDefaults.cardBackgroundPainter(
             startBackgroundColor = tint,

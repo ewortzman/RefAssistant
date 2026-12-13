@@ -357,6 +357,28 @@ class MatchViewModel(
     }
 
     /**
+     * Change the result of one bout in an archived dual and recompute that dual's team scores.
+     * Used by the review screen to fix a wrongly entered result after the dual has ended.
+     */
+    fun editDualResult(dualIndex: Int, boutIndex: Int, winner: ChoiceSide, outcome: BoutOutcome) {
+        _uiState.update { state ->
+            val dual = state.eventHistory.getOrNull(dualIndex) ?: return@update state
+            val old = dual.results.getOrNull(boutIndex) ?: return@update state
+            val results = dual.results.toMutableList().also {
+                it[boutIndex] = BoutResult(old.weight, winner, outcome)
+            }
+            val updated = dual.copy(
+                results = results,
+                redTeamScore = results.redScore(),
+                greenTeamScore = results.greenScore()
+            )
+            state.copy(
+                eventHistory = state.eventHistory.toMutableList().also { it[dualIndex] = updated }
+            )
+        }
+    }
+
+    /**
      * Step back one bout in the active dual: drop the last logged result (and its points) and
      * return to that weight with fresh clocks. No-op in Exhibition or on the first bout.
      */
