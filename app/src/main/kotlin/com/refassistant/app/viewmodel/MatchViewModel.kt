@@ -501,6 +501,37 @@ class MatchViewModel(
         if (didUndo) viewModelScope.launch { _effects.emit(ClockEffect.Undone(color, type)) }
     }
 
+    /**
+     * Manually set a clock to [remainingMs] (stopped) and optionally its timeout counter
+     * (injury runs 0-2, HNC starts 0-1). Clears that clock's undo history. Rejects times
+     * outside 1ms..duration. Fires the default haptic if the edit puts the wrestler in default.
+     */
+    fun editClock(color: ClockColor, type: ClockType, remainingMs: Long, count: Int?) {
+        val duration = settings.value.durationFor(type)
+        if (remainingMs !in 1L..duration) return
+        var defTriggered = false
+        _uiState.update { state ->
+            defTriggered = false
+            val totalBefore = injuryTotal(injuryRunsOf(state, color), hncStartsOf(state, color))
+            val edited = StopwatchState(elapsedMs = duration - remainingMs)
+            val clocks = clocksOf(state, color) + (type to edited)
+            val undos = undosOf(state, color) - type
+            var s = withClocksAndUndos(state, color, clocks, undos)
+            if (count != null) {
+                val max = when (type) {
+                    ClockType.INJURY -> 2
+                    ClockType.HNC -> 1
+                    else -> 0
+                }
+                s = withCounter(s, color, type, count.coerceIn(0, max))
+            }
+            val totalAfter = injuryTotal(injuryRunsOf(s, color), hncStartsOf(s, color))
+            if (totalBefore < 3 && totalAfter >= 3) defTriggered = true
+            s
+        }
+        if (defTriggered) viewModelScope.launch { _effects.emit(ClockEffect.Defaulted) }
+    }
+
     /** Reset a clock to zero, clearing its undo history and the dots it produced. */
     fun resetClock(color: ClockColor, type: ClockType) {
         _uiState.update { state ->

@@ -100,6 +100,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                             onToggle = { viewModel.toggleClock(ClockColor.RED, it) },
                             onDoubleTap = { viewModel.undoClock(ClockColor.RED, it) },
                             onReset = { viewModel.resetClock(ClockColor.RED, it) },
+                            onEdit = { t, ms, c -> viewModel.editClock(ClockColor.RED, t, ms, c) },
                             onLongPressFeedback = longPressFeedback,
                             isAmbient = isAmbient
                         )
@@ -141,6 +142,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                             onToggle = { viewModel.toggleClock(ClockColor.GREEN, it) },
                             onDoubleTap = { viewModel.undoClock(ClockColor.GREEN, it) },
                             onReset = { viewModel.resetClock(ClockColor.GREEN, it) },
+                            onEdit = { t, ms, c -> viewModel.editClock(ClockColor.GREEN, t, ms, c) },
                             onLongPressFeedback = longPressFeedback,
                             isAmbient = isAmbient
                         )
