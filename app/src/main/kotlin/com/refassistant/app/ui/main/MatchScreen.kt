@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,12 +65,18 @@ fun MatchScreen(
     onSetChoice: (ChoiceSide, ChoiceParity) -> Unit,
     onDismissChoicePrompt: () -> Unit,
     onLongPressFeedback: () -> Unit = {},
+    onLastBoutResultFeedback: () -> Unit = {},
     isAmbient: Boolean = false
 ) {
     var showPicker by remember { mutableStateOf(false) }
     var showOutcomePicker by remember { mutableStateOf(false) }
     var pendingEndDual by remember { mutableStateOf<PendingEndDual?>(null) }
     val isLastBout = boutNumber > 0 && boutNumber == totalBouts
+
+    // Buzz when the last bout's result is entered and the end-dual prompt appears.
+    LaunchedEffect(pendingEndDual != null) {
+        if (pendingEndDual != null) onLastBoutResultFeedback()
+    }
 
     if (showPicker && !isAmbient) {
         WeightClassPicker(

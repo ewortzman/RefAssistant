@@ -43,6 +43,9 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     val longPressFeedback: () -> Unit = remember(context, settings.hapticsEnabled) {
         { if (settings.hapticsEnabled) Haptics.longPress(context) }
     }
+    val lastBoutResultFeedback: () -> Unit = remember(context, settings.hapticsEnabled) {
+        { if (settings.hapticsEnabled) Haptics.rolloverWarning(context) }
+    }
 
     val redUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
     val greenUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
@@ -123,6 +126,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                                 onSetChoice = viewModel::setChoice,
                                 onDismissChoicePrompt = viewModel::dismissChoicePrompt,
                                 onLongPressFeedback = longPressFeedback,
+                                onLastBoutResultFeedback = lastBoutResultFeedback,
                                 isAmbient = isAmbient
                             )
                         }
