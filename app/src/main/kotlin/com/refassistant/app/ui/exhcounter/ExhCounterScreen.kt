@@ -62,9 +62,9 @@ fun ExhCounterScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "Event — $dualsInEvent duals",
+                text = "Review event ($dualsInEvent) ›",
                 style = MaterialTheme.typography.caption2,
-                color = if (isAmbient) Color.DarkGray else Color.Gray,
+                color = if (isAmbient) Color.DarkGray else Color.LightGray,
                 modifier = if (isAmbient) Modifier else Modifier.combinedClickable(
                     onClick = onOpenSummary,
                     onLongClick = {}

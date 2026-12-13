@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun EventSummaryScreen(
     duals: List<DualSummary>,
+    onSelectDual: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val listState = rememberScalingLazyListState()
@@ -84,7 +85,7 @@ fun EventSummaryScreen(
                 }
             } else {
                 duals.forEachIndexed { index, dual ->
-                    item { DualRow(index + 1, dual) }
+                    item { DualRow(index + 1, dual, onClick = { onSelectDual(index) }) }
                 }
             }
         }
@@ -92,9 +93,9 @@ fun EventSummaryScreen(
 }
 
 @Composable
-private fun DualRow(number: Int, dual: DualSummary) {
+private fun DualRow(number: Int, dual: DualSummary, onClick: () -> Unit) {
     Card(
-        onClick = {},
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
         backgroundPainter = CardDefaults.cardBackgroundPainter(),
         shape = RoundedCornerShape(12.dp)

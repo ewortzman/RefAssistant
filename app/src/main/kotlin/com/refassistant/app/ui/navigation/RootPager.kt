@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.refassistant.app.util.Haptics
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.ui.clocks.ClockScreen
+import com.refassistant.app.ui.exhcounter.DualDetailScreen
 import com.refassistant.app.ui.exhcounter.EventSummaryScreen
 import com.refassistant.app.ui.exhcounter.ExhCounterScreen
 import com.refassistant.app.ui.main.MatchScreen
@@ -61,19 +62,27 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
 
     var settingsOpen by remember { mutableStateOf(false) }
     var summaryOpen by remember { mutableStateOf(false) }
+    var reviewDualIndex by remember { mutableStateOf<Int?>(null) }
     val verticalPagerState = rememberPagerState(initialPage = 0) { 3 }
 
     // Close settings when pager moves away from the settings gate page
     LaunchedEffect(verticalPagerState) {
         snapshotCollectPage(verticalPagerState) { page ->
             if (page != 2) settingsOpen = false
-            if (page != 1) summaryOpen = false
+            if (page != 1) {
+                summaryOpen = false
+                reviewDualIndex = null
+            }
         }
     }
 
     BackHandler(enabled = settingsOpen || summaryOpen) {
-        settingsOpen = false
-        summaryOpen = false
+        if (reviewDualIndex != null) {
+            reviewDualIndex = null
+        } else {
+            settingsOpen = false
+            summaryOpen = false
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -151,9 +160,17 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                 }
             }
             1 -> {
-                if (summaryOpen && !isAmbient) {
+                val reviewDual = reviewDualIndex?.let { state.eventHistory.getOrNull(it) }
+                if (summaryOpen && !isAmbient && reviewDual != null) {
+                    DualDetailScreen(
+                        number = (reviewDualIndex ?: 0) + 1,
+                        dual = reviewDual,
+                        onDismiss = { reviewDualIndex = null }
+                    )
+                } else if (summaryOpen && !isAmbient) {
                     EventSummaryScreen(
                         duals = state.eventHistory,
+                        onSelectDual = { reviewDualIndex = it },
                         onDismiss = { summaryOpen = false }
                     )
                 } else {
