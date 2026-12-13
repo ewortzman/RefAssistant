@@ -36,6 +36,7 @@ import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
 import androidx.wear.compose.material.TimeTextDefaults
 import com.refassistant.app.model.BoutOutcome
+import com.refassistant.app.ui.common.ActionMenu
 import com.refassistant.app.model.ChoiceParity
 import com.refassistant.app.model.ChoiceSide
 import com.refassistant.app.model.WeightClass
@@ -59,6 +60,7 @@ fun MatchScreen(
     exhMatchNumber: Int,
     teamScoreTrackingEnabled: Boolean,
     onNextMatch: () -> Unit,
+    onUndoPreviousMatch: () -> Unit,
     onRecordBoutResult: (ChoiceSide, BoutOutcome) -> Unit,
     onEndDual: () -> Unit,
     onSetFormatAndWeight: (WeightFormat, WeightClass) -> Unit,
@@ -69,6 +71,7 @@ fun MatchScreen(
     isAmbient: Boolean = false
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    var showWeightMenu by remember { mutableStateOf(false) }
     var showOutcomePicker by remember { mutableStateOf(false) }
     var pendingEndDual by remember { mutableStateOf<PendingEndDual?>(null) }
     val isLastBout = boutNumber > 0 && boutNumber == totalBouts
@@ -87,6 +90,26 @@ fun MatchScreen(
                 showPicker = false
             },
             onDismiss = { showPicker = false }
+        )
+        return
+    }
+
+    if (showWeightMenu && !isAmbient) {
+        ActionMenu(
+            title = "Bout $boutNumber",
+            actions = buildList {
+                if (boutNumber > 1) {
+                    add("Previous match" to {
+                        showWeightMenu = false
+                        onUndoPreviousMatch()
+                    })
+                }
+                add("New dual" to {
+                    showWeightMenu = false
+                    showPicker = true
+                })
+                add("Cancel" to { showWeightMenu = false })
+            }
         )
         return
     }
@@ -257,7 +280,9 @@ fun MatchScreen(
                         onClick = {},
                         onLongClick = {
                             onLongPressFeedback()
-                            showPicker = true
+                            // Exhibition has nothing to undo, so go straight to the picker.
+                            if (currentWeight.isExhibition) showPicker = true
+                            else showWeightMenu = true
                         }
                     )
                 )

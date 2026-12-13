@@ -30,6 +30,7 @@ import androidx.wear.compose.material.Picker
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.rememberPickerState
 import com.refassistant.app.model.ClockType
+import com.refassistant.app.ui.common.ActionMenu
 
 /** Menu shown on clock long-press: Edit or Reset. */
 @Composable
@@ -39,40 +40,9 @@ fun ClockActionMenu(
     onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.92f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = type.label,
-                style = MaterialTheme.typography.title3,
-                color = Color.White
-            )
-            MenuChip("Edit", onEdit)
-            MenuChip("Reset", onReset)
-            MenuChip("Cancel", onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun MenuChip(label: String, onClick: () -> Unit) {
-    CompactChip(
-        onClick = onClick,
-        colors = ChipDefaults.secondaryChipColors(),
-        label = {
-            Text(
-                label,
-                style = MaterialTheme.typography.caption1,
-                textAlign = TextAlign.Center
-            )
-        }
+    ActionMenu(
+        title = type.label,
+        actions = listOf("Edit" to onEdit, "Reset" to onReset, "Cancel" to onDismiss)
     )
 }
 

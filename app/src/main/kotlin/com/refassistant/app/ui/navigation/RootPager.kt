@@ -121,6 +121,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                                 exhMatchNumber = state.exhCount + 1,
                                 teamScoreTrackingEnabled = settings.teamScoreTrackingEnabled,
                                 onNextMatch = viewModel::nextMatch,
+                                onUndoPreviousMatch = viewModel::undoPreviousMatch,
                                 onRecordBoutResult = viewModel::recordBoutResult,
                                 onEndDual = viewModel::endDualAndRecord,
                                 onSetFormatAndWeight = viewModel::setFormatAndWeight,

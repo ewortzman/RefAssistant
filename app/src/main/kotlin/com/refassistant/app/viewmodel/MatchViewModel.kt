@@ -356,6 +356,28 @@ class MatchViewModel(
         _uiState.update { advanceState(logResult(it, winner, outcome)) }
     }
 
+    /**
+     * Step back one bout in the active dual: drop the last logged result (and its points) and
+     * return to that weight with fresh clocks. No-op in Exhibition or on the first bout.
+     */
+    fun undoPreviousMatch() {
+        _uiState.update { state ->
+            if (state.currentWeight.isExhibition || state.boutResults.isEmpty() || state.matchIndex == 0) {
+                return@update state
+            }
+            val prev = state.matchIndex - 1
+            state.copy(
+                boutResults = state.boutResults.dropLast(1),
+                matchIndex = prev,
+                currentWeight = state.matchOrder[prev],
+                redClocks = freshClocks, greenClocks = freshClocks,
+                redInjuryTimeouts = 0, greenInjuryTimeouts = 0,
+                redHncStarts = 0, greenHncStarts = 0,
+                redUndo = emptyMap(), greenUndo = emptyMap()
+            )
+        }
+    }
+
     private fun logResult(state: MatchUiState, winner: ChoiceSide, outcome: BoutOutcome?): MatchUiState {
         if (state.currentWeight.isExhibition) return state
         return state.copy(
