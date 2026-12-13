@@ -14,6 +14,8 @@ import com.refassistant.app.model.ChoiceParity
 import com.refassistant.app.model.ChoiceSide
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.model.DualSummary
+import com.refassistant.app.model.decodeBoutResults
+import com.refassistant.app.model.encodeBoutResults
 import com.refassistant.app.model.StopwatchState
 import com.refassistant.app.model.WeightClass
 import com.refassistant.app.model.WeightFormat
@@ -56,8 +58,7 @@ class MatchStateRepository(private val context: Context) {
                 ChoiceParity.valueOf(prefs[stringPreferencesKey("choice_winner_took")] ?: "ODD")
             }.getOrDefault(ChoiceParity.ODD),
             choicePrompted = prefs[booleanPreferencesKey("choice_prompted")] ?: false,
-            redTeamScore = prefs[intPreferencesKey("red_team_score")] ?: 0,
-            greenTeamScore = prefs[intPreferencesKey("green_team_score")] ?: 0,
+            boutResults = decodeBoutResults(prefs[stringPreferencesKey("bout_results")]),
             dualStartedAtEpochMs = prefs[longPreferencesKey("dual_started_at")] ?: 0L,
             eventStartedAtEpochMs = prefs[longPreferencesKey("event_started_at")] ?: 0L,
             eventHistory = decodeHistory(prefs[stringPreferencesKey("event_history")])
@@ -68,7 +69,7 @@ class MatchStateRepository(private val context: Context) {
         if (raw.isNullOrBlank()) return emptyList()
         return raw.split("|").mapNotNull { line ->
             val parts = line.split(",")
-            if (parts.size != 8) return@mapNotNull null
+            if (parts.size != 8 && parts.size != 9) return@mapNotNull null
             runCatching {
                 DualSummary(
                     format = WeightFormat.valueOf(parts[0]),
@@ -78,7 +79,8 @@ class MatchStateRepository(private val context: Context) {
                     redTeamScore = parts[4].toInt(),
                     greenTeamScore = parts[5].toInt(),
                     startedAtEpochMs = parts[6].toLong(),
-                    endedAtEpochMs = parts[7].toLong()
+                    endedAtEpochMs = parts[7].toLong(),
+                    results = if (parts.size == 9) decodeBoutResults(parts[8]) else emptyList()
                 )
             }.getOrNull()
         }
@@ -86,7 +88,7 @@ class MatchStateRepository(private val context: Context) {
 
     private fun encodeHistory(history: List<DualSummary>): String {
         return history.joinToString("|") { s ->
-            "${s.format.name},${s.startingWeight},${s.boutsCompleted},${s.totalBouts},${s.redTeamScore},${s.greenTeamScore},${s.startedAtEpochMs},${s.endedAtEpochMs}"
+            "${s.format.name},${s.startingWeight},${s.boutsCompleted},${s.totalBouts},${s.redTeamScore},${s.greenTeamScore},${s.startedAtEpochMs},${s.endedAtEpochMs},${encodeBoutResults(s.results)}"
         }
     }
 
@@ -114,8 +116,7 @@ class MatchStateRepository(private val context: Context) {
             prefs[stringPreferencesKey("choice_winner")] = state.choiceWinner.name
             prefs[stringPreferencesKey("choice_winner_took")] = state.choiceWinnerTook.name
             prefs[booleanPreferencesKey("choice_prompted")] = state.choicePrompted
-            prefs[intPreferencesKey("red_team_score")] = state.redTeamScore
-            prefs[intPreferencesKey("green_team_score")] = state.greenTeamScore
+            prefs[stringPreferencesKey("bout_results")] = encodeBoutResults(state.boutResults)
             prefs[longPreferencesKey("dual_started_at")] = state.dualStartedAtEpochMs
             prefs[longPreferencesKey("event_started_at")] = state.eventStartedAtEpochMs
             prefs[stringPreferencesKey("event_history")] = encodeHistory(state.eventHistory)

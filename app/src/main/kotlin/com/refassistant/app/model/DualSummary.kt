@@ -11,7 +11,8 @@ data class DualSummary(
     val redTeamScore: Int,
     val greenTeamScore: Int,
     val startedAtEpochMs: Long,
-    val endedAtEpochMs: Long
+    val endedAtEpochMs: Long,
+    val results: List<BoutResult> = emptyList()
 ) {
     val durationMs: Long get() = endedAtEpochMs - startedAtEpochMs
 }
