@@ -171,25 +171,28 @@ fun MatchScreen(
             .background(Color.Black)
     ) {
         val batteryPct = rememberBatteryPercent()
-        val batteryColor = when {
-            isAmbient -> Color.DarkGray
-            batteryPct <= 15 -> Color(0xFFFF5252)
-            batteryPct <= 30 -> Color(0xFFFFAB40)
-            else -> Color.Gray
-        }
         TimeText(
             timeTextStyle = TimeTextDefaults.timeTextStyle(
                 color = if (isAmbient) Color.DarkGray else Color.White
             )
         )
-        Text(
-            text = "${batteryPct}%",
-            style = MaterialTheme.typography.caption3,
-            color = batteryColor,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 12.dp, top = 6.dp)
-        )
+        // Low-battery warning at the bottom center, mirroring the clock at the top. The old
+        // top-left spot was outside the round display's visible area.
+        if (batteryPct <= LOW_BATTERY_PERCENT) {
+            Text(
+                text = "${batteryPct}%",
+                style = MaterialTheme.typography.caption2,
+                color = when {
+                    isAmbient -> Color.DarkGray
+                    batteryPct <= 5 -> Color(0xFFFF5252)
+                    batteryPct <= 15 -> Color(0xFFFF9800)
+                    else -> Color.White // same as the clock above
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+            )
+        }
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -363,6 +366,9 @@ fun MatchScreen(
         }
     }
 }
+
+/** Highest battery percentage at which the warning is shown (30% and below). */
+private const val LOW_BATTERY_PERCENT = 30
 
 private sealed class PendingEndDual {
     abstract val redScore: Int
