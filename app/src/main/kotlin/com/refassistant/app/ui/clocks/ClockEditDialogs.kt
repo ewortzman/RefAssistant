@@ -145,7 +145,7 @@ fun ClockEditDialog(
                     repeat(maxCount) { i ->
                         val position = i + 1
                         val used = position <= count
-                        val usedColor = if (type == ClockType.HNC) HncDotColor else Color.Yellow
+                        val usedColor = if (type == ClockType.HNC) HncDotColor else Color.White
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
