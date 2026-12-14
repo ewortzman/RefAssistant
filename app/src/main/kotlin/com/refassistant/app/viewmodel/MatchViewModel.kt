@@ -95,6 +95,24 @@ data class MatchUiState(
     val redTeamScore: Int get() = boutResults.redScore()
     val greenTeamScore: Int get() = boutResults.greenScore()
 
+    /** Completed duals plus the active dual (if it has any results), for the review screens. */
+    val reviewDuals: List<DualSummary>
+        get() {
+            if (currentWeight.isExhibition || boutResults.isEmpty()) return eventHistory
+            return eventHistory + DualSummary(
+                format = weightFormat,
+                startingWeight = matchOrder.firstOrNull()?.label ?: "?",
+                boutsCompleted = boutResults.size,
+                totalBouts = matchOrder.size,
+                redTeamScore = redTeamScore,
+                greenTeamScore = greenTeamScore,
+                startedAtEpochMs = dualStartedAtEpochMs,
+                endedAtEpochMs = dualStartedAtEpochMs,
+                results = boutResults,
+                inProgress = true
+            )
+        }
+
     val choiceForCurrentBout: ChoiceSide
         get() = if (boutNumber == 0) ChoiceSide.NONE
             else choiceForBout(choiceWinner, choiceWinnerTook, boutNumber)
@@ -357,11 +375,20 @@ class MatchViewModel(
     }
 
     /**
-     * Change the result of one bout in an archived dual and recompute that dual's team scores.
-     * Used by the review screen to fix a wrongly entered result after the dual has ended.
+     * Change the result of one bout in an archived or the active dual and recompute that dual's
+     * team scores. Used by the review screen to fix a wrongly entered result.
      */
     fun editDualResult(dualIndex: Int, boutIndex: Int, winner: ChoiceSide, outcome: BoutOutcome) {
         _uiState.update { state ->
+            // The index just past the archived duals is the active dual: edit its live log.
+            if (dualIndex == state.eventHistory.size) {
+                val old = state.boutResults.getOrNull(boutIndex) ?: return@update state
+                return@update state.copy(
+                    boutResults = state.boutResults.toMutableList().also {
+                        it[boutIndex] = BoutResult(old.weight, winner, outcome)
+                    }
+                )
+            }
             val dual = state.eventHistory.getOrNull(dualIndex) ?: return@update state
             val old = dual.results.getOrNull(boutIndex) ?: return@update state
             val results = dual.results.toMutableList().also {

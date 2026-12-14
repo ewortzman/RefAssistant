@@ -112,7 +112,7 @@ private fun DualRow(number: Int, dual: DualSummary, onClick: () -> Unit) {
                     color = Color.Gray
                 )
                 Text(
-                    text = formatDuration(dual.durationMs),
+                    text = if (dual.inProgress) "In progress" else formatDuration(dual.durationMs),
                     style = MaterialTheme.typography.caption2,
                     color = Color.Gray
                 )

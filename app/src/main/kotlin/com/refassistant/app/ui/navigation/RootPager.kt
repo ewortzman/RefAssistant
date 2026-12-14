@@ -165,7 +165,8 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                 }
             }
             1 -> {
-                val reviewDual = reviewDualIndex?.let { state.eventHistory.getOrNull(it) }
+                val reviewDuals = state.reviewDuals
+                val reviewDual = reviewDualIndex?.let { reviewDuals.getOrNull(it) }
                 val editingBout = editingBoutIndex?.let { reviewDual?.results?.getOrNull(it) }
                 if (summaryOpen && !isAmbient && reviewDual != null && editingBout != null) {
                     BoutOutcomePicker(
@@ -188,7 +189,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                     )
                 } else if (summaryOpen && !isAmbient) {
                     EventSummaryScreen(
-                        duals = state.eventHistory,
+                        duals = reviewDuals,
                         onSelectDual = { reviewDualIndex = it },
                         onDismiss = { summaryOpen = false }
                     )
