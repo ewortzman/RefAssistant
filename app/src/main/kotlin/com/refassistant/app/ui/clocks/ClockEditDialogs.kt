@@ -1,6 +1,8 @@
 package com.refassistant.app.ui.clocks
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,8 @@ import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.rememberPickerState
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.ui.common.ActionMenu
+
+private val UnusedTimeoutColor = Color(0xFF616161)
 
 /** Menu shown on clock long-press: Edit or Reset. */
 @Composable
@@ -73,7 +77,7 @@ fun ClockEditDialog(
 
     val minuteState = rememberPickerState(maxMinutes + 1, (initialSeconds / 60).toInt().coerceAtMost(maxMinutes), false)
     val secondState = rememberPickerState(60, (initialSeconds % 60).toInt(), true)
-    val countState = rememberPickerState(maxCount + 1, initialCount.coerceIn(0, maxCount), false)
+    var count by remember { mutableStateOf(initialCount.coerceIn(0, maxCount)) }
     var step by remember { mutableStateOf(0) }
 
     val selectedMs = (minuteState.selectedOption * 60L + secondState.selectedOption) * 1000L
@@ -136,13 +140,26 @@ fun ClockEditDialog(
                     color = Color.Gray,
                     textAlign = TextAlign.Center
                 )
-                Picker(
-                    state = countState,
-                    contentDescription = "Timeouts used",
-                    modifier = Modifier.size(width = 64.dp, height = 76.dp)
-                ) { i ->
-                    Text("$i", style = MaterialTheme.typography.display3, color = Color.White)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    repeat(maxCount) { i ->
+                        val position = i + 1
+                        val used = position <= count
+                        val usedColor = if (type == ClockType.HNC) HncDotColor else Color.Yellow
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (used) usedColor else UnusedTimeoutColor)
+                                .clickable {
+                                    // Tapping the last used timeout clears all; otherwise it marks
+                                    // this timeout and every earlier one as used.
+                                    count = if (position == count) 0 else position
+                                }
+                        )
+                    }
                 }
+                Spacer(Modifier.height(6.dp))
                 Spacer(Modifier.height(14.dp))
             }
 
@@ -160,7 +177,7 @@ fun ClockEditDialog(
                 Button(
                     onClick = {
                         if (lastStep) {
-                            onSave(selectedMs, if (hasCount) countState.selectedOption else null)
+                            onSave(selectedMs, if (hasCount) count else null)
                         } else {
                             step = 1
                         }
