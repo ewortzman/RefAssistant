@@ -278,6 +278,13 @@ fun MatchScreen(
                     textAlign = TextAlign.Center,
                     modifier = if (isAmbient) Modifier else Modifier.combinedClickable(
                         onClick = {},
+                        // Shortcut for Previous match (same as the long-press menu entry).
+                        onDoubleClick = {
+                            if (boutNumber > 1) {
+                                onLongPressFeedback()
+                                onUndoPreviousMatch()
+                            }
+                        },
                         onLongClick = {
                             onLongPressFeedback()
                             // Exhibition has nothing to undo, so go straight to the picker.
