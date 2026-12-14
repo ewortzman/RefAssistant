@@ -6,11 +6,11 @@ package com.refassistant.app.model
  */
 enum class BoutOutcome(val label: String, val shortLabel: String, val teamPoints: Int) {
     FALL("Fall", "Fall", 6),
-    TECH("Tech Fall", "Tech", 5),
+    TECH("Technical Fall", "Tech", 5),
     MAJOR("Major Decision", "Maj", 4),
     DECISION("Decision", "Dec", 3),
     FORFEIT("Forfeit", "For", 6),
     DEFAULT("Default", "Def", 6),
     DQ("Disqualification", "DQ", 6),
-    DOUBLE_FORFEIT("Double Forfeit", "DFF", 0)
+    DOUBLE_FORFEIT("No Contest", "DFF", 0)
 }

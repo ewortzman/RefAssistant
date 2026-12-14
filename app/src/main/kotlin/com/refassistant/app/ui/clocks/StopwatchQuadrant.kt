@@ -189,7 +189,7 @@ private fun DefLabel() {
     )
 }
 
-private val HncDotColor = Color(0xFFB388FF)
+internal val HncDotColor = Color(0xFFB388FF)
 
 @Composable
 private fun DotRow(injuryDots: Int, hncDots: Int) {

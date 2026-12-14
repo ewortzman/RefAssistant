@@ -39,7 +39,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun BoutOutcomePicker(
     onSelect: (ChoiceSide, BoutOutcome) -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    title: String = "Result",
+    skipLabel: String = "Skip"
 ) {
     val listState = rememberScalingLazyListState()
     val focusRequester = remember { FocusRequester() }
@@ -65,7 +67,7 @@ fun BoutOutcomePicker(
         ) {
             item {
                 Text(
-                    text = "Result",
+                    text = title,
                     style = MaterialTheme.typography.title3,
                     color = Color.White,
                     textAlign = TextAlign.Center,
@@ -99,15 +101,11 @@ fun BoutOutcomePicker(
                     Text("Green", style = MaterialTheme.typography.caption2, color = Color(0xFF69F0AE))
                 }
             }
-            BoutOutcome.entries
-                .filter { it != BoutOutcome.DOUBLE_FORFEIT }
-                .forEachIndexed { index, outcome ->
-                    item { OutcomeRow(outcome, onSelect) }
-                    // Double-line divider between the main results (Fall/Tech/Maj/Dec) and the rest
-                    if (index == PRIMARY_OUTCOME_COUNT - 1) {
-                        item { DoubleDivider() }
-                    }
-                }
+            // Forfeit sits directly under the Red/Green headers, then Fall/Tech/Maj/Dec, then the rest.
+            OUTCOME_GROUPS.forEachIndexed { index, group ->
+                if (index > 0) item { DoubleDivider() }
+                group.forEach { outcome -> item { OutcomeRow(outcome, onSelect) } }
+            }
             item {
                 Button(
                     onClick = onSkip,
@@ -117,15 +115,19 @@ fun BoutOutcomePicker(
                         .height(28.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Skip", style = MaterialTheme.typography.caption1)
+                    Text(skipLabel, style = MaterialTheme.typography.caption1)
                 }
             }
         }
     }
 }
 
-/** Number of leading outcomes (Fall, Tech, Maj, Dec) shown above the divider. */
-private const val PRIMARY_OUTCOME_COUNT = 4
+/** Picker rows in display order; a double-line divider separates each group. */
+private val OUTCOME_GROUPS: List<List<BoutOutcome>> = listOf(
+    listOf(BoutOutcome.FORFEIT),
+    listOf(BoutOutcome.FALL, BoutOutcome.TECH, BoutOutcome.MAJOR, BoutOutcome.DECISION),
+    listOf(BoutOutcome.DEFAULT, BoutOutcome.DQ)
+)
 
 @Composable
 private fun DoubleDivider() {

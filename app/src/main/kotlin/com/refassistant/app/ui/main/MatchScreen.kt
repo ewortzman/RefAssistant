@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
 import androidx.wear.compose.material.TimeTextDefaults
 import com.refassistant.app.model.BoutOutcome
+import com.refassistant.app.ui.common.ActionMenu
 import com.refassistant.app.model.ChoiceParity
 import com.refassistant.app.model.ChoiceSide
 import com.refassistant.app.model.WeightClass
@@ -58,18 +60,26 @@ fun MatchScreen(
     exhMatchNumber: Int,
     teamScoreTrackingEnabled: Boolean,
     onNextMatch: () -> Unit,
+    onUndoPreviousMatch: () -> Unit,
     onRecordBoutResult: (ChoiceSide, BoutOutcome) -> Unit,
     onEndDual: () -> Unit,
     onSetFormatAndWeight: (WeightFormat, WeightClass) -> Unit,
     onSetChoice: (ChoiceSide, ChoiceParity) -> Unit,
     onDismissChoicePrompt: () -> Unit,
     onLongPressFeedback: () -> Unit = {},
+    onLastBoutResultFeedback: () -> Unit = {},
     isAmbient: Boolean = false
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    var showWeightMenu by remember { mutableStateOf(false) }
     var showOutcomePicker by remember { mutableStateOf(false) }
     var pendingEndDual by remember { mutableStateOf<PendingEndDual?>(null) }
     val isLastBout = boutNumber > 0 && boutNumber == totalBouts
+
+    // Buzz when the last bout's result is entered and the end-dual prompt appears.
+    LaunchedEffect(pendingEndDual != null) {
+        if (pendingEndDual != null) onLastBoutResultFeedback()
+    }
 
     if (showPicker && !isAmbient) {
         WeightClassPicker(
@@ -80,6 +90,26 @@ fun MatchScreen(
                 showPicker = false
             },
             onDismiss = { showPicker = false }
+        )
+        return
+    }
+
+    if (showWeightMenu && !isAmbient) {
+        ActionMenu(
+            title = "Bout $boutNumber",
+            actions = buildList {
+                if (boutNumber > 1) {
+                    add("Previous match" to {
+                        showWeightMenu = false
+                        onUndoPreviousMatch()
+                    })
+                }
+                add("New dual" to {
+                    showWeightMenu = false
+                    showPicker = true
+                })
+                add("Cancel" to { showWeightMenu = false })
+            }
         )
         return
     }
@@ -248,9 +278,18 @@ fun MatchScreen(
                     textAlign = TextAlign.Center,
                     modifier = if (isAmbient) Modifier else Modifier.combinedClickable(
                         onClick = {},
+                        // Shortcut for Previous match (same as the long-press menu entry).
+                        onDoubleClick = {
+                            if (boutNumber > 1) {
+                                onLongPressFeedback()
+                                onUndoPreviousMatch()
+                            }
+                        },
                         onLongClick = {
                             onLongPressFeedback()
-                            showPicker = true
+                            // Exhibition has nothing to undo, so go straight to the picker.
+                            if (currentWeight.isExhibition) showPicker = true
+                            else showWeightMenu = true
                         }
                     )
                 )

@@ -12,6 +12,9 @@ import com.refassistant.app.data.MatchStateRepository
 import com.refassistant.app.data.SettingsRepository
 import com.refassistant.app.model.AppSettings
 import com.refassistant.app.model.BoutOutcome
+import com.refassistant.app.model.BoutResult
+import com.refassistant.app.model.greenScore
+import com.refassistant.app.model.redScore
 import com.refassistant.app.model.ChoiceParity
 import com.refassistant.app.model.ChoiceSide
 import com.refassistant.app.model.ClockType
@@ -56,7 +59,6 @@ data class ClockUndoSnapshot(
 sealed class ClockEffect {
     object Expired : ClockEffect()
     object Defaulted : ClockEffect()
-    object LastBoutReached : ClockEffect()
     data class Undone(val color: ClockColor, val type: ClockType) : ClockEffect()
 }
 
@@ -77,8 +79,7 @@ data class MatchUiState(
     val choiceWinner: ChoiceSide = ChoiceSide.NONE,
     val choiceWinnerTook: ChoiceParity = ChoiceParity.ODD,
     val choicePrompted: Boolean = false,
-    val redTeamScore: Int = 0,
-    val greenTeamScore: Int = 0,
+    val boutResults: List<BoutResult> = emptyList(),
     val dualStartedAtEpochMs: Long = 0L,
     val eventHistory: List<DualSummary> = emptyList(),
     val eventStartedAtEpochMs: Long = 0L
@@ -89,6 +90,28 @@ data class MatchUiState(
 
     val totalBouts: Int
         get() = matchOrder.size
+
+    /** Team scores are derived from the bout log (single source of truth). */
+    val redTeamScore: Int get() = boutResults.redScore()
+    val greenTeamScore: Int get() = boutResults.greenScore()
+
+    /** Completed duals plus the active dual (if it has any results), for the review screens. */
+    val reviewDuals: List<DualSummary>
+        get() {
+            if (currentWeight.isExhibition || boutResults.isEmpty()) return eventHistory
+            return eventHistory + DualSummary(
+                format = weightFormat,
+                startingWeight = matchOrder.firstOrNull()?.label ?: "?",
+                boutsCompleted = boutResults.size,
+                totalBouts = matchOrder.size,
+                redTeamScore = redTeamScore,
+                greenTeamScore = greenTeamScore,
+                startedAtEpochMs = dualStartedAtEpochMs,
+                endedAtEpochMs = dualStartedAtEpochMs,
+                results = boutResults,
+                inProgress = true
+            )
+        }
 
     val choiceForCurrentBout: ChoiceSide
         get() = if (boutNumber == 0) ChoiceSide.NONE
@@ -261,8 +284,7 @@ class MatchViewModel(
                 choiceWinner = ChoiceSide.NONE,
                 choiceWinnerTook = ChoiceParity.ODD,
                 choicePrompted = false,
-                redTeamScore = 0,
-                greenTeamScore = 0,
+                boutResults = emptyList(),
                 dualStartedAtEpochMs = if (format == WeightFormat.EXH) it.dualStartedAtEpochMs else now,
                 eventStartedAtEpochMs = if (it.eventStartedAtEpochMs == 0L) now else it.eventStartedAtEpochMs
             )
@@ -288,7 +310,8 @@ class MatchViewModel(
                 redTeamScore = state.redTeamScore,
                 greenTeamScore = state.greenTeamScore,
                 startedAtEpochMs = startedAt,
-                endedAtEpochMs = now
+                endedAtEpochMs = now,
+                results = state.boutResults
             )
             state.copy(
                 eventHistory = state.eventHistory + summary,
@@ -303,8 +326,7 @@ class MatchViewModel(
                 choiceWinner = ChoiceSide.NONE,
                 choiceWinnerTook = ChoiceParity.ODD,
                 choicePrompted = false,
-                redTeamScore = 0,
-                greenTeamScore = 0,
+                boutResults = emptyList(),
                 dualStartedAtEpochMs = 0L
             )
         }
@@ -339,46 +361,77 @@ class MatchViewModel(
         _uiState.update { it.copy(choicePrompted = true) }
     }
 
+    /** Skip: advance without a result. Logged as skipped in a dual; just counts in Exhibition. */
     fun nextMatch() {
-        var reachedLast = false
-        _uiState.update { state ->
-            val next = advanceState(state)
-            reachedLast = isLastBoutTransition(state, next)
-            next
-        }
-        if (reachedLast) viewModelScope.launch { _effects.emit(ClockEffect.LastBoutReached) }
+        _uiState.update { advanceState(logResult(it, ChoiceSide.NONE, null)) }
     }
 
     /**
      * Record a dual-meet bout result with winner and outcome, then advance to next bout.
-     * No-op team scoring for Exhibition (matches user's admin-only scope).
+     * No scoring for Exhibition (matches user's admin-only scope).
      */
     fun recordBoutResult(winner: ChoiceSide, outcome: BoutOutcome) {
-        var reachedLast = false
+        _uiState.update { advanceState(logResult(it, winner, outcome)) }
+    }
+
+    /**
+     * Change the result of one bout in an archived or the active dual and recompute that dual's
+     * team scores. Used by the review screen to fix a wrongly entered result.
+     */
+    fun editDualResult(dualIndex: Int, boutIndex: Int, winner: ChoiceSide, outcome: BoutOutcome) {
         _uiState.update { state ->
-            val scored = if (state.currentWeight.isExhibition) state else applyBoutScore(state, winner, outcome)
-            val next = advanceState(scored)
-            reachedLast = isLastBoutTransition(state, next)
-            next
+            // The index just past the archived duals is the active dual: edit its live log.
+            if (dualIndex == state.eventHistory.size) {
+                val old = state.boutResults.getOrNull(boutIndex) ?: return@update state
+                return@update state.copy(
+                    boutResults = state.boutResults.toMutableList().also {
+                        it[boutIndex] = BoutResult(old.weight, winner, outcome)
+                    }
+                )
+            }
+            val dual = state.eventHistory.getOrNull(dualIndex) ?: return@update state
+            val old = dual.results.getOrNull(boutIndex) ?: return@update state
+            val results = dual.results.toMutableList().also {
+                it[boutIndex] = BoutResult(old.weight, winner, outcome)
+            }
+            val updated = dual.copy(
+                results = results,
+                redTeamScore = results.redScore(),
+                greenTeamScore = results.greenScore()
+            )
+            state.copy(
+                eventHistory = state.eventHistory.toMutableList().also { it[dualIndex] = updated }
+            )
         }
-        if (reachedLast) viewModelScope.launch { _effects.emit(ClockEffect.LastBoutReached) }
     }
 
-    private fun isLastBoutTransition(prev: MatchUiState, next: MatchUiState): Boolean {
-        if (next.matchOrder.isEmpty()) return false
-        val prevIsLast = !prev.currentWeight.isExhibition && prev.matchIndex == prev.matchOrder.lastIndex
-        val nextIsLast = !next.currentWeight.isExhibition && next.matchIndex == next.matchOrder.lastIndex
-        return nextIsLast && !prevIsLast
+    /**
+     * Step back one bout in the active dual: drop the last logged result (and its points) and
+     * return to that weight with fresh clocks. No-op in Exhibition or on the first bout.
+     */
+    fun undoPreviousMatch() {
+        _uiState.update { state ->
+            if (state.currentWeight.isExhibition || state.boutResults.isEmpty() || state.matchIndex == 0) {
+                return@update state
+            }
+            val prev = state.matchIndex - 1
+            state.copy(
+                boutResults = state.boutResults.dropLast(1),
+                matchIndex = prev,
+                currentWeight = state.matchOrder[prev],
+                redClocks = freshClocks, greenClocks = freshClocks,
+                redInjuryTimeouts = 0, greenInjuryTimeouts = 0,
+                redHncStarts = 0, greenHncStarts = 0,
+                redUndo = emptyMap(), greenUndo = emptyMap()
+            )
+        }
     }
 
-    private fun applyBoutScore(state: MatchUiState, winner: ChoiceSide, outcome: BoutOutcome): MatchUiState {
-        if (winner == ChoiceSide.NONE || outcome == BoutOutcome.DOUBLE_FORFEIT) return state
-        val points = outcome.teamPoints
-        return when (winner) {
-            ChoiceSide.RED -> state.copy(redTeamScore = state.redTeamScore + points)
-            ChoiceSide.GREEN -> state.copy(greenTeamScore = state.greenTeamScore + points)
-            ChoiceSide.NONE -> state
-        }
+    private fun logResult(state: MatchUiState, winner: ChoiceSide, outcome: BoutOutcome?): MatchUiState {
+        if (state.currentWeight.isExhibition) return state
+        return state.copy(
+            boutResults = state.boutResults + BoutResult(state.currentWeight.label, winner, outcome)
+        )
     }
 
     private fun advanceState(state: MatchUiState): MatchUiState {
@@ -517,6 +570,37 @@ class MatchViewModel(
             result ?: state
         }
         if (didUndo) viewModelScope.launch { _effects.emit(ClockEffect.Undone(color, type)) }
+    }
+
+    /**
+     * Manually set a clock to [remainingMs] (stopped) and optionally its timeout counter
+     * (injury runs 0-2, HNC starts 0-1). Clears that clock's undo history. Rejects times
+     * outside 1ms..duration. Fires the default haptic if the edit puts the wrestler in default.
+     */
+    fun editClock(color: ClockColor, type: ClockType, remainingMs: Long, count: Int?) {
+        val duration = settings.value.durationFor(type)
+        if (remainingMs !in 1L..duration) return
+        var defTriggered = false
+        _uiState.update { state ->
+            defTriggered = false
+            val totalBefore = injuryTotal(injuryRunsOf(state, color), hncStartsOf(state, color))
+            val edited = StopwatchState(elapsedMs = duration - remainingMs)
+            val clocks = clocksOf(state, color) + (type to edited)
+            val undos = undosOf(state, color) - type
+            var s = withClocksAndUndos(state, color, clocks, undos)
+            if (count != null) {
+                val max = when (type) {
+                    ClockType.INJURY -> 2
+                    ClockType.HNC -> 1
+                    else -> 0
+                }
+                s = withCounter(s, color, type, count.coerceIn(0, max))
+            }
+            val totalAfter = injuryTotal(injuryRunsOf(s, color), hncStartsOf(s, color))
+            if (totalBefore < 3 && totalAfter >= 3) defTriggered = true
+            s
+        }
+        if (defTriggered) viewModelScope.launch { _effects.emit(ClockEffect.Defaulted) }
     }
 
     /** Reset a clock to zero, clearing its undo history and the dots it produced. */

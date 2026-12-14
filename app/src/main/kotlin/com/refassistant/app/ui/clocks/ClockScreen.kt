@@ -42,19 +42,21 @@ fun ClockScreen(
     onToggle: (ClockType) -> Unit,
     onDoubleTap: (ClockType) -> Unit,
     onReset: (ClockType) -> Unit,
+    onEdit: (ClockType, Long, Int?) -> Unit,
     onLongPressFeedback: () -> Unit = {},
     isAmbient: Boolean = false
 ) {
     val haloColor = if (color == ClockColor.RED) RedHalo else GreenHalo
     val accent = if (color == ClockColor.RED) RedAccent else GreenAccent
     val quadrantSize = 80.dp
+    var menuType by remember { mutableStateOf<ClockType?>(null) }
+    var editType by remember { mutableStateOf<ClockType?>(null) }
     var confirmResetType by remember { mutableStateOf<ClockType?>(null) }
 
     val handleLongPress: (ClockType) -> Unit = { type ->
         if (!isAmbient) {
             onLongPressFeedback()
-            if (settings.confirmResetEnabled) confirmResetType = type
-            else onReset(type)
+            menuType = type
         }
     }
 
@@ -152,6 +154,39 @@ fun ClockScreen(
         )
 
         if (!isAmbient) {
+            menuType?.let { type ->
+                ClockActionMenu(
+                    type = type,
+                    onEdit = {
+                        menuType = null
+                        editType = type
+                    },
+                    onReset = {
+                        menuType = null
+                        if (settings.confirmResetEnabled) confirmResetType = type
+                        else onReset(type)
+                    },
+                    onDismiss = { menuType = null }
+                )
+            }
+            editType?.let { type ->
+                val sw = clocks[type] ?: StopwatchState()
+                val duration = settings.durationFor(type)
+                // Only read the tick for a running clock, so idle screens don't recompose per tick.
+                val now = if (sw.isRunning) tickNanos() else 0L
+                val initialRemaining = remember(type) { sw.remainingMs(duration, now) }
+                ClockEditDialog(
+                    type = type,
+                    initialRemainingMs = initialRemaining,
+                    durationMs = duration,
+                    initialCount = if (type == ClockType.HNC) hncStarts else injuryTimeouts,
+                    onSave = { remainingMs, count ->
+                        onEdit(type, remainingMs, count)
+                        editType = null
+                    },
+                    onDismiss = { editType = null }
+                )
+            }
             confirmResetType?.let { type ->
                 ConfirmDialog(
                     message = "Reset ${type.label}?",

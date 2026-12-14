@@ -21,8 +21,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.refassistant.app.util.Haptics
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.ui.clocks.ClockScreen
+import com.refassistant.app.ui.exhcounter.DualDetailScreen
 import com.refassistant.app.ui.exhcounter.EventSummaryScreen
 import com.refassistant.app.ui.exhcounter.ExhCounterScreen
+import com.refassistant.app.ui.main.BoutOutcomePicker
 import com.refassistant.app.ui.main.MatchScreen
 import com.refassistant.app.ui.settings.SettingsGateScreen
 import com.refassistant.app.ui.settings.SettingsScreen
@@ -43,6 +45,9 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     val longPressFeedback: () -> Unit = remember(context, settings.hapticsEnabled) {
         { if (settings.hapticsEnabled) Haptics.longPress(context) }
     }
+    val lastBoutResultFeedback: () -> Unit = remember(context, settings.hapticsEnabled) {
+        { if (settings.hapticsEnabled) Haptics.rolloverWarning(context) }
+    }
 
     val redUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
     val greenUndoPulses = remember { mutableStateMapOf<ClockType, Int>() }
@@ -58,19 +63,31 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
 
     var settingsOpen by remember { mutableStateOf(false) }
     var summaryOpen by remember { mutableStateOf(false) }
+    var reviewDualIndex by remember { mutableStateOf<Int?>(null) }
+    var editingBoutIndex by remember { mutableStateOf<Int?>(null) }
     val verticalPagerState = rememberPagerState(initialPage = 0) { 3 }
 
     // Close settings when pager moves away from the settings gate page
     LaunchedEffect(verticalPagerState) {
         snapshotCollectPage(verticalPagerState) { page ->
             if (page != 2) settingsOpen = false
-            if (page != 1) summaryOpen = false
+            if (page != 1) {
+                summaryOpen = false
+                reviewDualIndex = null
+                editingBoutIndex = null
+            }
         }
     }
 
     BackHandler(enabled = settingsOpen || summaryOpen) {
-        settingsOpen = false
-        summaryOpen = false
+        if (editingBoutIndex != null) {
+            editingBoutIndex = null
+        } else if (reviewDualIndex != null) {
+            reviewDualIndex = null
+        } else {
+            settingsOpen = false
+            summaryOpen = false
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -97,6 +114,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                             onToggle = { viewModel.toggleClock(ClockColor.RED, it) },
                             onDoubleTap = { viewModel.undoClock(ClockColor.RED, it) },
                             onReset = { viewModel.resetClock(ClockColor.RED, it) },
+                            onEdit = { t, ms, c -> viewModel.editClock(ClockColor.RED, t, ms, c) },
                             onLongPressFeedback = longPressFeedback,
                             isAmbient = isAmbient
                         )
@@ -117,12 +135,14 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                                 exhMatchNumber = state.exhCount + 1,
                                 teamScoreTrackingEnabled = settings.teamScoreTrackingEnabled,
                                 onNextMatch = viewModel::nextMatch,
+                                onUndoPreviousMatch = viewModel::undoPreviousMatch,
                                 onRecordBoutResult = viewModel::recordBoutResult,
                                 onEndDual = viewModel::endDualAndRecord,
                                 onSetFormatAndWeight = viewModel::setFormatAndWeight,
                                 onSetChoice = viewModel::setChoice,
                                 onDismissChoicePrompt = viewModel::dismissChoicePrompt,
                                 onLongPressFeedback = longPressFeedback,
+                                onLastBoutResultFeedback = lastBoutResultFeedback,
                                 isAmbient = isAmbient
                             )
                         }
@@ -137,6 +157,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                             onToggle = { viewModel.toggleClock(ClockColor.GREEN, it) },
                             onDoubleTap = { viewModel.undoClock(ClockColor.GREEN, it) },
                             onReset = { viewModel.resetClock(ClockColor.GREEN, it) },
+                            onEdit = { t, ms, c -> viewModel.editClock(ClockColor.GREEN, t, ms, c) },
                             onLongPressFeedback = longPressFeedback,
                             isAmbient = isAmbient
                         )
@@ -144,9 +165,32 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                 }
             }
             1 -> {
-                if (summaryOpen && !isAmbient) {
+                val reviewDuals = state.reviewDuals
+                val reviewDual = reviewDualIndex?.let { reviewDuals.getOrNull(it) }
+                val editingBout = editingBoutIndex?.let { reviewDual?.results?.getOrNull(it) }
+                if (summaryOpen && !isAmbient && reviewDual != null && editingBout != null) {
+                    BoutOutcomePicker(
+                        title = "${editingBout.weight} result",
+                        skipLabel = "Cancel",
+                        onSelect = { winner, outcome ->
+                            viewModel.editDualResult(
+                                reviewDualIndex ?: 0, editingBoutIndex ?: 0, winner, outcome
+                            )
+                            editingBoutIndex = null
+                        },
+                        onSkip = { editingBoutIndex = null }
+                    )
+                } else if (summaryOpen && !isAmbient && reviewDual != null) {
+                    DualDetailScreen(
+                        number = (reviewDualIndex ?: 0) + 1,
+                        dual = reviewDual,
+                        onEditBout = { editingBoutIndex = it },
+                        onDismiss = { reviewDualIndex = null }
+                    )
+                } else if (summaryOpen && !isAmbient) {
                     EventSummaryScreen(
-                        duals = state.eventHistory,
+                        duals = reviewDuals,
+                        onSelectDual = { reviewDualIndex = it },
                         onDismiss = { summaryOpen = false }
                     )
                 } else {
