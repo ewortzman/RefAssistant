@@ -60,10 +60,10 @@ class MainActivity : ComponentActivity() {
                     window.attributes = attrs
                 }
 
-                // Keep the screen on only while a clock is running; otherwise let it sleep
-                // (ambient mode / system timeout) to save battery.
+                // Keep the screen on while a clock runs or Keep awake is enabled; otherwise let it
+                // sleep (ambient mode / system timeout) to save battery.
                 LaunchedEffect(viewModel) {
-                    viewModel.clockRunning.collect { running ->
+                    viewModel.screenAwake.collect { running ->
                         if (running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }

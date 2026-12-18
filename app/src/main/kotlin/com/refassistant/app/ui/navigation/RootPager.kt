@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import com.refassistant.app.ui.clocks.DimmedClockView
+import com.refassistant.app.ui.clocks.DimmedIdleView
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -219,6 +220,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                         onToggleHaptics = viewModel::setHapticsEnabled,
                         onToggleConfirm = viewModel::setConfirmResetEnabled,
                         onToggleTeamScore = viewModel::setTeamScoreTrackingEnabled,
+                        onToggleKeepAwake = viewModel::setKeepAwakeEnabled,
                         onChangeDuration = viewModel::setClockDuration,
                         onChangeDimAfter = viewModel::setDimAfter,
                         onChangeDimBrightness = viewModel::setDimBrightness,
@@ -237,12 +239,21 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     }
 
     if (dimmed && !isAmbient) {
-        DimmedClockView(
-            redClocks = state.redClocks,
-            greenClocks = state.greenClocks,
-            settings = settings,
-            tickNanos = tickNanos
-        )
+        val clockRunning = state.redClocks.values.any { it.isRunning } ||
+            state.greenClocks.values.any { it.isRunning }
+        if (clockRunning) {
+            DimmedClockView(
+                redClocks = state.redClocks,
+                greenClocks = state.greenClocks,
+                settings = settings,
+                tickNanos = tickNanos
+            )
+        } else {
+            DimmedIdleView(
+                weightLabel = state.currentWeight.label,
+                choiceSide = state.choiceForCurrentBout
+            )
+        }
     }
     }
 }

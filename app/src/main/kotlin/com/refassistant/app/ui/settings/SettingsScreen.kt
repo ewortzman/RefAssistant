@@ -44,6 +44,7 @@ fun SettingsScreen(
     onToggleHaptics: (Boolean) -> Unit,
     onToggleConfirm: (Boolean) -> Unit,
     onToggleTeamScore: (Boolean) -> Unit,
+    onToggleKeepAwake: (Boolean) -> Unit,
     onChangeDuration: (ClockType, Long) -> Unit,
     onChangeDimAfter: (Long) -> Unit,
     onChangeDimBrightness: (Int) -> Unit,
@@ -96,6 +97,18 @@ fun SettingsScreen(
                 label = { Text("Confirm reset", style = MaterialTheme.typography.body2) },
                 toggleControl = {
                     androidx.wear.compose.material.Switch(checked = settings.confirmResetEnabled)
+                },
+                colors = ToggleChipDefaults.toggleChipColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            ToggleChip(
+                checked = settings.keepAwakeEnabled,
+                onCheckedChange = onToggleKeepAwake,
+                label = { Text("Keep awake", style = MaterialTheme.typography.body2) },
+                toggleControl = {
+                    androidx.wear.compose.material.Switch(checked = settings.keepAwakeEnabled)
                 },
                 colors = ToggleChipDefaults.toggleChipColors(),
                 modifier = Modifier.fillMaxWidth()
