@@ -104,18 +104,6 @@ fun SettingsScreen(
         }
         item {
             ToggleChip(
-                checked = settings.keepAwakeEnabled,
-                onCheckedChange = onToggleKeepAwake,
-                label = { Text("Keep awake", style = MaterialTheme.typography.body2) },
-                toggleControl = {
-                    androidx.wear.compose.material.Switch(checked = settings.keepAwakeEnabled)
-                },
-                colors = ToggleChipDefaults.toggleChipColors(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            ToggleChip(
                 checked = settings.teamScoreTrackingEnabled,
                 onCheckedChange = onToggleTeamScore,
                 label = { Text("Track team score", style = MaterialTheme.typography.body2) },
@@ -151,6 +139,18 @@ fun SettingsScreen(
                 color = Color.Gray,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
+            )
+        }
+        item {
+            ToggleChip(
+                checked = settings.keepAwakeEnabled,
+                onCheckedChange = onToggleKeepAwake,
+                label = { Text("Keep awake", style = MaterialTheme.typography.body2) },
+                toggleControl = {
+                    androidx.wear.compose.material.Switch(checked = settings.keepAwakeEnabled)
+                },
+                colors = ToggleChipDefaults.toggleChipColors(),
+                modifier = Modifier.fillMaxWidth()
             )
         }
         item {
