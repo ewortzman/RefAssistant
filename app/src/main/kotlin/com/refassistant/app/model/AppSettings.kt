@@ -5,6 +5,9 @@ data class AppSettings(
     val confirmResetEnabled: Boolean = true,
     val teamScoreTrackingEnabled: Boolean = true,
     val keepAwakeEnabled: Boolean = true,
+    val feeTrackingEnabled: Boolean = true,
+    val dualFeeCents: Int = DEFAULT_DUAL_FEE_CENTS,
+    val exhFeeCents: Int = DEFAULT_EXH_FEE_CENTS,
     val bloodDurationMs: Long = 300_000L,
     val injuryDurationMs: Long = 90_000L,
     val recoveryDurationMs: Long = 120_000L,
@@ -38,6 +41,8 @@ data class AppSettings(
     }
 
     companion object {
+        const val DEFAULT_DUAL_FEE_CENTS = 10_900
+        const val DEFAULT_EXH_FEE_CENTS = 580
         const val DEFAULT_DIM_AFTER_MS = 10_000L
         const val DEFAULT_DIM_BRIGHTNESS_PERCENT = 5
         val DEFAULT_ENABLED_FORMATS: Set<WeightFormat> = WeightFormat.entries

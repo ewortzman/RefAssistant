@@ -215,6 +215,10 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                 } else if (summaryOpen && !isAmbient) {
                     EventSummaryScreen(
                         duals = reviewDuals,
+                        showFees = settings.feeTrackingEnabled,
+                        exhCount = state.exhCount,
+                        dualFeeCents = settings.dualFeeCents,
+                        exhFeeCents = settings.exhFeeCents,
                         onSelectDual = { reviewDualIndex = it },
                         onDismiss = { summaryOpen = false }
                     )
@@ -246,6 +250,9 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                         onChangeDuration = viewModel::setClockDuration,
                         onChangeDimAfter = viewModel::setDimAfter,
                         onChangeDimBrightness = viewModel::setDimBrightness,
+                        onToggleFeeTracking = viewModel::setFeeTrackingEnabled,
+                        onChangeDualFee = viewModel::setDualFee,
+                        onChangeExhFee = viewModel::setExhFee,
                         onToggleFormat = viewModel::setFormatEnabled,
                         isAmbient = false
                     )

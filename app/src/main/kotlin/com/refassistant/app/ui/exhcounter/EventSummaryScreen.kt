@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,12 +34,17 @@ import androidx.wear.compose.material.ScalingLazyColumn
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.rememberScalingLazyListState
 import com.refassistant.app.model.DualSummary
+import com.refassistant.app.util.formatCents
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun EventSummaryScreen(
     duals: List<DualSummary>,
+    showFees: Boolean,
+    exhCount: Int,
+    dualFeeCents: Int,
+    exhFeeCents: Int,
     onSelectDual: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -70,8 +77,21 @@ fun EventSummaryScreen(
                     style = MaterialTheme.typography.title3,
                     color = Color.White,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = (-10).dp) // nudge up: less dead space above the heading
+                        .padding(top = 4.dp, bottom = 2.dp)
                 )
+            }
+            if (showFees) {
+                item {
+                    FeeSummary(
+                        dualCount = duals.size,
+                        exhCount = exhCount,
+                        dualFeeCents = dualFeeCents,
+                        exhFeeCents = exhFeeCents
+                    )
+                }
             }
             if (duals.isEmpty()) {
                 item {
@@ -89,6 +109,42 @@ fun EventSummaryScreen(
                 }
             }
         }
+    }
+}
+
+/** Total fee for the event plus the dual / exhibition breakdown. */
+@Composable
+private fun FeeSummary(
+    dualCount: Int,
+    exhCount: Int,
+    dualFeeCents: Int,
+    exhFeeCents: Int
+) {
+    val total = dualCount * dualFeeCents + exhCount * exhFeeCents
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+    ) {
+        Text(
+            text = formatCents(total),
+            style = MaterialTheme.typography.title2,
+            color = Color(0xFF69F0AE),
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "$dualCount ${if (dualCount == 1) "dual" else "duals"} × ${formatCents(dualFeeCents)}",
+            style = MaterialTheme.typography.caption2,
+            fontSize = 11.sp,
+            color = Color.Gray,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "$exhCount ${if (exhCount == 1) "exhibition" else "exhibitions"} × ${formatCents(exhFeeCents)}",
+            style = MaterialTheme.typography.caption2,
+            fontSize = 11.sp,
+            color = Color.Gray,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

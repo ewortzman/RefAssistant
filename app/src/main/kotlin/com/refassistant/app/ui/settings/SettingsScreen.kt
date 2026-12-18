@@ -1,6 +1,12 @@
 package com.refassistant.app.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +41,7 @@ import androidx.wear.compose.material.rememberScalingLazyListState
 import com.refassistant.app.model.AppSettings
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.model.WeightFormat
+import com.refassistant.app.util.formatCents
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -48,6 +55,9 @@ fun SettingsScreen(
     onChangeDuration: (ClockType, Long) -> Unit,
     onChangeDimAfter: (Long) -> Unit,
     onChangeDimBrightness: (Int) -> Unit,
+    onToggleFeeTracking: (Boolean) -> Unit,
+    onChangeDualFee: (Int) -> Unit,
+    onChangeExhFee: (Int) -> Unit,
     onToggleFormat: (WeightFormat, Boolean) -> Unit,
     isAmbient: Boolean = false
 ) {
@@ -57,6 +67,9 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
+    var editingFee by remember { mutableStateOf<FeeKind?>(null) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     ScalingLazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -179,6 +192,55 @@ fun SettingsScreen(
         }
         item {
             Text(
+                text = "Fees",
+                style = MaterialTheme.typography.caption1,
+                color = Color.Gray,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
+            )
+        }
+        item {
+            ToggleChip(
+                checked = settings.feeTrackingEnabled,
+                onCheckedChange = onToggleFeeTracking,
+                label = { Text("Track fee", style = MaterialTheme.typography.body2) },
+                toggleControl = {
+                    androidx.wear.compose.material.Switch(checked = settings.feeTrackingEnabled)
+                },
+                colors = ToggleChipDefaults.toggleChipColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (settings.feeTrackingEnabled) {
+            item {
+                StepperRow(
+                    label = "Dual",
+                    valueText = formatCents(settings.dualFeeCents),
+                    onMinus = {
+                        onChangeDualFee((settings.dualFeeCents - DUAL_FEE_STEP).coerceAtLeast(0))
+                    },
+                    onPlus = {
+                        onChangeDualFee((settings.dualFeeCents + DUAL_FEE_STEP).coerceAtMost(DUAL_FEE_MAX))
+                    },
+                    onValueClick = { editingFee = FeeKind.DUAL }
+                )
+            }
+            item {
+                StepperRow(
+                    label = "Exhibition",
+                    valueText = formatCents(settings.exhFeeCents),
+                    onMinus = {
+                        onChangeExhFee((settings.exhFeeCents - EXH_FEE_STEP).coerceAtLeast(0))
+                    },
+                    onPlus = {
+                        onChangeExhFee((settings.exhFeeCents + EXH_FEE_STEP).coerceAtMost(EXH_FEE_MAX))
+                    },
+                    onValueClick = { editingFee = FeeKind.EXHIBITION }
+                )
+            }
+        }
+        item {
+            Text(
                 text = "Weight formats",
                 style = MaterialTheme.typography.caption1,
                 color = Color.Gray,
@@ -202,7 +264,24 @@ fun SettingsScreen(
             }
         }
     }
+
+    editingFee?.let { kind ->
+        val dual = kind == FeeKind.DUAL
+        FeeEditDialog(
+            title = if (dual) "Dual fee" else "Exhibition fee",
+            initialCents = if (dual) settings.dualFeeCents else settings.exhFeeCents,
+            maxCents = if (dual) DUAL_FEE_MAX else EXH_FEE_MAX,
+            onSave = { cents ->
+                if (dual) onChangeDualFee(cents) else onChangeExhFee(cents)
+                editingFee = null
+            },
+            onDismiss = { editingFee = null }
+        )
+    }
+    }
 }
+
+private enum class FeeKind { DUAL, EXHIBITION }
 
 private const val DIM_AFTER_STEP_MS = 5_000L
 private const val DIM_AFTER_MIN_MS = 5_000L
@@ -210,13 +289,18 @@ private const val DIM_AFTER_MAX_MS = 60_000L
 private const val DIM_LEVEL_STEP = 5
 private const val DIM_LEVEL_MIN = 5
 private const val DIM_LEVEL_MAX = 50
+private const val DUAL_FEE_STEP = 100 // $1.00
+private const val DUAL_FEE_MAX = 100_000
+private const val EXH_FEE_STEP = 5 // $0.05
+private const val EXH_FEE_MAX = 10_000
 
 @Composable
 private fun StepperRow(
     label: String,
     valueText: String,
     onMinus: () -> Unit,
-    onPlus: () -> Unit
+    onPlus: () -> Unit,
+    onValueClick: (() -> Unit)? = null
 ) {
     Chip(
         onClick = {},
@@ -236,7 +320,11 @@ private fun StepperRow(
                     Text(
                         text = valueText,
                         style = MaterialTheme.typography.body2,
-                        modifier = Modifier.padding(horizontal = 6.dp)
+                        // Tapping an underlined value opens an exact-value editor.
+                        textDecoration = if (onValueClick != null) TextDecoration.Underline else null,
+                        modifier = Modifier
+                            .then(if (onValueClick != null) Modifier.clickable { onValueClick() } else Modifier)
+                            .padding(horizontal = 6.dp)
                     )
                     Button(
                         onClick = onPlus,
