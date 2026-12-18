@@ -13,6 +13,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +70,13 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     var reviewDualIndex by remember { mutableStateOf<Int?>(null) }
     var editingBoutIndex by remember { mutableStateOf<Int?>(null) }
     val verticalPagerState = rememberPagerState(initialPage = 0) { 3 }
+    val horizontalPagerState = rememberPagerState(initialPage = 1) { 3 }
+    val scope = rememberCoroutineScope()
+
+    // Home = the match screen: top row, middle column.
+    val atHome by remember {
+        derivedStateOf { verticalPagerState.currentPage == 0 && horizontalPagerState.currentPage == 1 }
+    }
 
     // Close settings when pager moves away from the settings gate page
     LaunchedEffect(verticalPagerState) {
@@ -76,6 +86,19 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                 summaryOpen = false
                 reviewDualIndex = null
                 editingBoutIndex = null
+            }
+        }
+    }
+
+    // Back from a top-level page (clocks, Exhibition, settings gate) returns home first; back at
+    // home falls through to the system and closes the app. Sub-screens are handled below.
+    BackHandler(enabled = !isAmbient && !atHome && !settingsOpen && !summaryOpen) {
+        scope.launch {
+            if (verticalPagerState.currentPage == 0) {
+                horizontalPagerState.animateScrollToPage(1)
+            } else {
+                horizontalPagerState.scrollToPage(1)
+                verticalPagerState.animateScrollToPage(0)
             }
         }
     }
@@ -98,7 +121,6 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     ) { row ->
         when (row) {
             0 -> {
-                val horizontalPagerState = rememberPagerState(initialPage = 1) { 3 }
                 HorizontalPager(
                     state = horizontalPagerState,
                     userScrollEnabled = !isAmbient
