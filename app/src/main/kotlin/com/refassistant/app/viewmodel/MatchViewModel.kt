@@ -157,6 +157,16 @@ class MatchViewModel(
     val settings: StateFlow<AppSettings> = settingsRepo.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
+    /**
+     * Keep the screen on: while a clock runs, or whenever Keep awake is enabled. Only matters while
+     * the app is in the foreground; pressing home lets the screen time out normally.
+     */
+    val screenAwake: StateFlow<Boolean> = combine(
+        clockRunning,
+        settings.map { it.keepAwakeEnabled }.distinctUntilChanged()
+    ) { running, keepAwake -> running || keepAwake }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val _effects = MutableSharedFlow<ClockEffect>(extraBufferCapacity = 16)
     val effects: SharedFlow<ClockEffect> = _effects.asSharedFlow()
 
@@ -199,7 +209,7 @@ class MatchViewModel(
         // Dim after idle while a clock runs; any interaction or clock stop restarts the timer.
         viewModelScope.launch {
             val dimAfter = settings.map { it.dimAfterMs }.distinctUntilChanged()
-            combine(clockRunning, interaction, dimAfter) { running, _, after -> running to after }
+            combine(screenAwake, interaction, dimAfter) { running, _, after -> running to after }
                 .collectLatest { (running, after) ->
                 _dimmed.value = false
                 if (running) {
@@ -647,6 +657,10 @@ class MatchViewModel(
 
     fun setConfirmResetEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepo.setConfirmReset(enabled) }
+    }
+
+    fun setKeepAwakeEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setKeepAwake(enabled) }
     }
 
     fun setTeamScoreTrackingEnabled(enabled: Boolean) {
