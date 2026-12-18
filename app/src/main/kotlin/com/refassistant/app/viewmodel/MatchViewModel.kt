@@ -659,6 +659,14 @@ class MatchViewModel(
         viewModelScope.launch { settingsRepo.setConfirmReset(enabled) }
     }
 
+    fun setDualFee(cents: Int) {
+        viewModelScope.launch { settingsRepo.setDualFee(cents) }
+    }
+
+    fun setExhFee(cents: Int) {
+        viewModelScope.launch { settingsRepo.setExhFee(cents) }
+    }
+
     fun setKeepAwakeEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepo.setKeepAwake(enabled) }
     }

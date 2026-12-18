@@ -32,12 +32,16 @@ import androidx.wear.compose.material.ScalingLazyColumn
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.rememberScalingLazyListState
 import com.refassistant.app.model.DualSummary
+import com.refassistant.app.util.formatCents
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun EventSummaryScreen(
     duals: List<DualSummary>,
+    exhCount: Int,
+    dualFeeCents: Int,
+    exhFeeCents: Int,
     onSelectDual: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -73,6 +77,14 @@ fun EventSummaryScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)
                 )
             }
+            item {
+                FeeSummary(
+                    dualCount = duals.size,
+                    exhCount = exhCount,
+                    dualFeeCents = dualFeeCents,
+                    exhFeeCents = exhFeeCents
+                )
+            }
             if (duals.isEmpty()) {
                 item {
                     Text(
@@ -89,6 +101,40 @@ fun EventSummaryScreen(
                 }
             }
         }
+    }
+}
+
+/** Total fee for the event plus the dual / exhibition breakdown. */
+@Composable
+private fun FeeSummary(
+    dualCount: Int,
+    exhCount: Int,
+    dualFeeCents: Int,
+    exhFeeCents: Int
+) {
+    val total = dualCount * dualFeeCents + exhCount * exhFeeCents
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+    ) {
+        Text(
+            text = formatCents(total),
+            style = MaterialTheme.typography.title2,
+            color = Color(0xFF69F0AE),
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "$dualCount ${if (dualCount == 1) "dual" else "duals"} × ${formatCents(dualFeeCents)}",
+            style = MaterialTheme.typography.caption2,
+            color = Color.Gray,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "$exhCount ${if (exhCount == 1) "exhibition" else "exhibitions"} × ${formatCents(exhFeeCents)}",
+            style = MaterialTheme.typography.caption2,
+            color = Color.Gray,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

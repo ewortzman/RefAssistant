@@ -35,6 +35,7 @@ import androidx.wear.compose.material.rememberScalingLazyListState
 import com.refassistant.app.model.AppSettings
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.model.WeightFormat
+import com.refassistant.app.util.formatCents
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -48,6 +49,8 @@ fun SettingsScreen(
     onChangeDuration: (ClockType, Long) -> Unit,
     onChangeDimAfter: (Long) -> Unit,
     onChangeDimBrightness: (Int) -> Unit,
+    onChangeDualFee: (Int) -> Unit,
+    onChangeExhFee: (Int) -> Unit,
     onToggleFormat: (WeightFormat, Boolean) -> Unit,
     isAmbient: Boolean = false
 ) {
@@ -179,6 +182,39 @@ fun SettingsScreen(
         }
         item {
             Text(
+                text = "Fees",
+                style = MaterialTheme.typography.caption1,
+                color = Color.Gray,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
+            )
+        }
+        item {
+            StepperRow(
+                label = "Dual",
+                valueText = formatCents(settings.dualFeeCents),
+                onMinus = {
+                    onChangeDualFee((settings.dualFeeCents - DUAL_FEE_STEP).coerceAtLeast(0))
+                },
+                onPlus = {
+                    onChangeDualFee((settings.dualFeeCents + DUAL_FEE_STEP).coerceAtMost(DUAL_FEE_MAX))
+                }
+            )
+        }
+        item {
+            StepperRow(
+                label = "Exhibition",
+                valueText = formatCents(settings.exhFeeCents),
+                onMinus = {
+                    onChangeExhFee((settings.exhFeeCents - EXH_FEE_STEP).coerceAtLeast(0))
+                },
+                onPlus = {
+                    onChangeExhFee((settings.exhFeeCents + EXH_FEE_STEP).coerceAtMost(EXH_FEE_MAX))
+                }
+            )
+        }
+        item {
+            Text(
                 text = "Weight formats",
                 style = MaterialTheme.typography.caption1,
                 color = Color.Gray,
@@ -210,6 +246,10 @@ private const val DIM_AFTER_MAX_MS = 60_000L
 private const val DIM_LEVEL_STEP = 5
 private const val DIM_LEVEL_MIN = 5
 private const val DIM_LEVEL_MAX = 50
+private const val DUAL_FEE_STEP = 100 // $1.00
+private const val DUAL_FEE_MAX = 100_000
+private const val EXH_FEE_STEP = 10 // $0.10
+private const val EXH_FEE_MAX = 10_000
 
 @Composable
 private fun StepperRow(
