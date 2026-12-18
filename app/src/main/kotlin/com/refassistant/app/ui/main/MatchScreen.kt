@@ -61,6 +61,8 @@ fun MatchScreen(
     teamScoreTrackingEnabled: Boolean,
     onNextMatch: () -> Unit,
     onUndoPreviousMatch: () -> Unit,
+    setupPending: Boolean = false,
+    onDismissSetup: () -> Unit = {},
     onRecordBoutResult: (ChoiceSide, BoutOutcome) -> Unit,
     onEndDual: () -> Unit,
     onSetFormatAndWeight: (WeightFormat, WeightClass) -> Unit,
@@ -72,6 +74,11 @@ fun MatchScreen(
 ) {
     var showPicker by remember { mutableStateOf(false) }
     var showWeightMenu by remember { mutableStateOf(false) }
+
+    // After New Event / first launch, open the picker once so a dual is set up before its coin toss.
+    LaunchedEffect(setupPending) {
+        if (setupPending && !isAmbient) showPicker = true
+    }
     var showOutcomePicker by remember { mutableStateOf(false) }
     var pendingEndDual by remember { mutableStateOf<PendingEndDual?>(null) }
     val isLastBout = boutNumber > 0 && boutNumber == totalBouts
@@ -89,7 +96,10 @@ fun MatchScreen(
                 onSetFormatAndWeight(format, weight)
                 showPicker = false
             },
-            onDismiss = { showPicker = false }
+            onDismiss = {
+                showPicker = false
+                onDismissSetup()
+            }
         )
         return
     }
