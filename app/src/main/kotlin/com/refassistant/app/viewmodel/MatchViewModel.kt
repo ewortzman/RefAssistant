@@ -82,7 +82,9 @@ data class MatchUiState(
     val boutResults: List<BoutResult> = emptyList(),
     val dualStartedAtEpochMs: Long = 0L,
     val eventHistory: List<DualSummary> = emptyList(),
-    val eventStartedAtEpochMs: Long = 0L
+    val eventStartedAtEpochMs: Long = 0L,
+    /** One-shot: open the weight picker on the main screen. Not persisted. */
+    val setupPending: Boolean = false
 ) {
     /** Bout number (1-indexed). 0 if in Exhibition mode. */
     val boutNumber: Int
@@ -170,7 +172,7 @@ class MatchViewModel(
                 _uiState.value = stampActiveDual(restored)
                 startingWeight = restored.matchOrder.firstOrNull()?.label ?: "106"
             } else {
-                _uiState.update { stampActiveDual(it) }
+                _uiState.value = freshEventState()
             }
             _initialized.value = true
         }
@@ -273,6 +275,7 @@ class MatchViewModel(
         val now = System.currentTimeMillis()
         _uiState.update {
             it.copy(
+                setupPending = false,
                 weightFormat = format,
                 matchOrder = matchOrder,
                 matchIndex = 0,
@@ -335,7 +338,21 @@ class MatchViewModel(
     /** Reset event: clears dual history, Exhibition count, and all dual state. */
     fun newEvent() {
         startingWeight = "106"
-        _uiState.value = stampActiveDual(MatchUiState())
+        _uiState.value = freshEventState()
+    }
+
+    /** Exhibition mode with no active dual; the main screen opens the picker once. */
+    private fun freshEventState(): MatchUiState = MatchUiState(
+        weightFormat = WeightFormat.EXH,
+        matchOrder = emptyList(),
+        currentWeight = WeightClass.EXH,
+        eventStartedAtEpochMs = System.currentTimeMillis(),
+        setupPending = true
+    )
+
+    /** The setup picker was shown and dismissed or used; don't open it again. */
+    fun dismissSetup() {
+        _uiState.update { if (it.setupPending) it.copy(setupPending = false) else it }
     }
 
     /**
