@@ -1,5 +1,6 @@
 package com.refassistant.app.ui.clocks
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,13 @@ fun ClockScreen(
     var menuType by remember { mutableStateOf<ClockType?>(null) }
     var editType by remember { mutableStateOf<ClockType?>(null) }
     var confirmResetType by remember { mutableStateOf<ClockType?>(null) }
+
+    // Back closes an open dialog before it can send the user home.
+    BackHandler(enabled = !isAmbient && (menuType != null || editType != null || confirmResetType != null)) {
+        menuType = null
+        editType = null
+        confirmResetType = null
+    }
 
     val handleLongPress: (ClockType) -> Unit = { type ->
         if (!isAmbient) {

@@ -1,5 +1,6 @@
 package com.refassistant.app.ui.exhcounter
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -50,6 +51,12 @@ fun ExhCounterScreen(
     var showConfirm by remember { mutableStateOf(false) }
     var showEndDualConfirm by remember { mutableStateOf(false) }
     var showNewEventConfirm by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = !isAmbient && (showConfirm || showEndDualConfirm || showNewEventConfirm)) {
+        showConfirm = false
+        showEndDualConfirm = false
+        showNewEventConfirm = false
+    }
 
     Box(
         modifier = Modifier
