@@ -5,6 +5,7 @@ data class AppSettings(
     val confirmResetEnabled: Boolean = true,
     val teamScoreTrackingEnabled: Boolean = true,
     val keepAwakeEnabled: Boolean = true,
+    val feeTrackingEnabled: Boolean = true,
     val dualFeeCents: Int = DEFAULT_DUAL_FEE_CENTS,
     val exhFeeCents: Int = DEFAULT_EXH_FEE_CENTS,
     val bloodDurationMs: Long = 300_000L,

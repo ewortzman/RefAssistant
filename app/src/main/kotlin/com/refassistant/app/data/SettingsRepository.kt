@@ -31,6 +31,7 @@ class SettingsRepository(private val context: Context) {
             confirmResetEnabled = prefs[CONFIRM_RESET] ?: true,
             teamScoreTrackingEnabled = prefs[TEAM_SCORE_TRACKING] ?: true,
             keepAwakeEnabled = prefs[KEEP_AWAKE] ?: true,
+            feeTrackingEnabled = prefs[FEE_TRACKING] ?: true,
             dualFeeCents = prefs[DUAL_FEE_CENTS] ?: AppSettings.DEFAULT_DUAL_FEE_CENTS,
             exhFeeCents = prefs[EXH_FEE_CENTS] ?: AppSettings.DEFAULT_EXH_FEE_CENTS,
             bloodDurationMs = prefs[BLOOD_MS] ?: ClockType.BLOOD.defaultDurationMs,
@@ -57,6 +58,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setKeepAwake(enabled: Boolean) {
         context.settingsDataStore.edit { it[KEEP_AWAKE] = enabled }
+    }
+
+    suspend fun setFeeTracking(enabled: Boolean) {
+        context.settingsDataStore.edit { it[FEE_TRACKING] = enabled }
     }
 
     suspend fun setDualFee(cents: Int) {
@@ -93,6 +98,7 @@ class SettingsRepository(private val context: Context) {
     companion object {
         private val HAPTICS = booleanPreferencesKey("haptics")
         private val CONFIRM_RESET = booleanPreferencesKey("confirm_reset")
+        private val FEE_TRACKING = booleanPreferencesKey("fee_tracking")
         private val DUAL_FEE_CENTS = intPreferencesKey("dual_fee_cents")
         private val EXH_FEE_CENTS = intPreferencesKey("exh_fee_cents")
         private val KEEP_AWAKE = booleanPreferencesKey("keep_awake")

@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +41,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun EventSummaryScreen(
     duals: List<DualSummary>,
+    showFees: Boolean,
     exhCount: Int,
     dualFeeCents: Int,
     exhFeeCents: Int,
@@ -74,16 +77,21 @@ fun EventSummaryScreen(
                     style = MaterialTheme.typography.title3,
                     color = Color.White,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = (-10).dp) // nudge up: less dead space above the heading
+                        .padding(top = 4.dp, bottom = 2.dp)
                 )
             }
-            item {
-                FeeSummary(
-                    dualCount = duals.size,
-                    exhCount = exhCount,
-                    dualFeeCents = dualFeeCents,
-                    exhFeeCents = exhFeeCents
-                )
+            if (showFees) {
+                item {
+                    FeeSummary(
+                        dualCount = duals.size,
+                        exhCount = exhCount,
+                        dualFeeCents = dualFeeCents,
+                        exhFeeCents = exhFeeCents
+                    )
+                }
             }
             if (duals.isEmpty()) {
                 item {
@@ -126,12 +134,14 @@ private fun FeeSummary(
         Text(
             text = "$dualCount ${if (dualCount == 1) "dual" else "duals"} × ${formatCents(dualFeeCents)}",
             style = MaterialTheme.typography.caption2,
+            fontSize = 11.sp,
             color = Color.Gray,
             textAlign = TextAlign.Center
         )
         Text(
             text = "$exhCount ${if (exhCount == 1) "exhibition" else "exhibitions"} × ${formatCents(exhFeeCents)}",
             style = MaterialTheme.typography.caption2,
+            fontSize = 11.sp,
             color = Color.Gray,
             textAlign = TextAlign.Center
         )
