@@ -40,6 +40,8 @@ class SettingsRepository(private val context: Context) {
             hncDurationMs = prefs[HNC_MS] ?: ClockType.HNC.defaultDurationMs,
             dimAfterMs = prefs[DIM_AFTER_MS] ?: AppSettings.DEFAULT_DIM_AFTER_MS,
             dimBrightnessPercent = prefs[DIM_BRIGHTNESS] ?: AppSettings.DEFAULT_DIM_BRIGHTNESS_PERCENT,
+            resultDisplayMs = prefs[RESULT_DISPLAY_MS] ?: AppSettings.DEFAULT_RESULT_DISPLAY_MS,
+            clockPageTimeoutMs = prefs[CLOCK_PAGE_TIMEOUT_MS] ?: AppSettings.DEFAULT_CLOCK_PAGE_TIMEOUT_MS,
             enabledFormats = enabled
         )
     }
@@ -54,6 +56,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setTeamScoreTracking(enabled: Boolean) {
         context.settingsDataStore.edit { it[TEAM_SCORE_TRACKING] = enabled }
+    }
+
+    suspend fun setResultDisplay(ms: Long) {
+        context.settingsDataStore.edit { it[RESULT_DISPLAY_MS] = ms }
+    }
+
+    suspend fun setClockPageTimeout(ms: Long) {
+        context.settingsDataStore.edit { it[CLOCK_PAGE_TIMEOUT_MS] = ms }
     }
 
     suspend fun setKeepAwake(enabled: Boolean) {
@@ -98,6 +108,8 @@ class SettingsRepository(private val context: Context) {
     companion object {
         private val HAPTICS = booleanPreferencesKey("haptics")
         private val CONFIRM_RESET = booleanPreferencesKey("confirm_reset")
+        private val RESULT_DISPLAY_MS = longPreferencesKey("result_display_ms")
+        private val CLOCK_PAGE_TIMEOUT_MS = longPreferencesKey("clock_page_timeout_ms")
         private val FEE_TRACKING = booleanPreferencesKey("fee_tracking")
         private val DUAL_FEE_CENTS = intPreferencesKey("dual_fee_cents")
         private val EXH_FEE_CENTS = intPreferencesKey("exh_fee_cents")

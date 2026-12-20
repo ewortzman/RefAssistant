@@ -14,6 +14,8 @@ data class AppSettings(
     val hncDurationMs: Long = 300_000L,
     val dimAfterMs: Long = DEFAULT_DIM_AFTER_MS,
     val dimBrightnessPercent: Int = DEFAULT_DIM_BRIGHTNESS_PERCENT,
+    val resultDisplayMs: Long = DEFAULT_RESULT_DISPLAY_MS,
+    val clockPageTimeoutMs: Long = DEFAULT_CLOCK_PAGE_TIMEOUT_MS,
     val enabledFormats: Set<WeightFormat> = DEFAULT_ENABLED_FORMATS
 ) {
     fun durationFor(type: ClockType): Long = when (type) {
@@ -41,6 +43,8 @@ data class AppSettings(
     }
 
     companion object {
+        const val DEFAULT_RESULT_DISPLAY_MS = 3_000L
+        const val DEFAULT_CLOCK_PAGE_TIMEOUT_MS = 15_000L
         const val DEFAULT_DUAL_FEE_CENTS = 10_900
         const val DEFAULT_EXH_FEE_CENTS = 580
         const val DEFAULT_DIM_AFTER_MS = 10_000L

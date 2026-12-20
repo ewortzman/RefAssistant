@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ fun MatchScreen(
     teamScoreTrackingEnabled: Boolean,
     onNextMatch: () -> Unit,
     onUndoPreviousMatch: () -> Unit,
+    resultDisplayMs: Long = 3_000L,
     setupPending: Boolean = false,
     onDismissSetup: () -> Unit = {},
     onRecordBoutResult: (ChoiceSide, BoutOutcome) -> Unit,
@@ -74,6 +76,21 @@ fun MatchScreen(
 ) {
     var showPicker by remember { mutableStateOf(false) }
     var showWeightMenu by remember { mutableStateOf(false) }
+    var resultFlash by remember { mutableStateOf<ResultFlash?>(null) }
+
+    // Briefly show the result that was just entered, then fall through to the next match.
+    LaunchedEffect(resultFlash) {
+        if (resultFlash != null) {
+            delay(resultDisplayMs)
+            resultFlash = null
+        }
+    }
+    resultFlash?.let { flash ->
+        if (!isAmbient) {
+            ResultFlashScreen(flash = flash, onDismiss = { resultFlash = null })
+            return
+        }
+    }
 
     // After New Event / first launch, open the picker once so a dual is set up before its coin toss.
     LaunchedEffect(setupPending) {
@@ -142,7 +159,9 @@ fun MatchScreen(
                     )
                     pendingEndDual = PendingEndDual.Outcome(winner, outcome, rNew, gNew)
                 } else {
+                    val flash = ResultFlash(currentWeight.label, winner, outcome)
                     onRecordBoutResult(winner, outcome)
+                    if (resultDisplayMs > 0) resultFlash = flash
                 }
             },
             onSkip = {
@@ -164,7 +183,11 @@ fun MatchScreen(
             showScore = teamScoreTrackingEnabled,
             onConfirm = {
                 when (pending) {
-                    is PendingEndDual.Outcome -> onRecordBoutResult(pending.winner, pending.outcome)
+                    is PendingEndDual.Outcome -> {
+                        val flash = ResultFlash(currentWeight.label, pending.winner, pending.outcome)
+                        onRecordBoutResult(pending.winner, pending.outcome)
+                        if (resultDisplayMs > 0) resultFlash = flash
+                    }
                     is PendingEndDual.Skip -> onNextMatch()
                 }
                 onEndDual()
