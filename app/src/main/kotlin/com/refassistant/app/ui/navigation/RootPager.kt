@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -90,6 +91,20 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
         }
     }
 
+    // Clock page idle: with no clock running and no input for the configured time, go home.
+    val onClockPage by remember {
+        derivedStateOf { verticalPagerState.currentPage == 0 && horizontalPagerState.currentPage != 1 }
+    }
+    val anyClockRunning = state.redClocks.values.any { it.isRunning } ||
+        state.greenClocks.values.any { it.isRunning }
+    val interactionCount by viewModel.interactionCount.collectAsState()
+    LaunchedEffect(onClockPage, anyClockRunning, interactionCount, settings.clockPageTimeoutMs, isAmbient) {
+        if (onClockPage && !anyClockRunning && !isAmbient && settings.clockPageTimeoutMs > 0) {
+            delay(settings.clockPageTimeoutMs)
+            horizontalPagerState.animateScrollToPage(1)
+        }
+    }
+
     // Back from a top-level page (clocks, Exhibition, settings gate) returns home first; back at
     // home falls through to the system and closes the app. Sub-screens are handled below.
     BackHandler(enabled = !isAmbient && !atHome && !settingsOpen && !summaryOpen) {
@@ -159,6 +174,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                                 teamScoreTrackingEnabled = settings.teamScoreTrackingEnabled,
                                 onNextMatch = viewModel::nextMatch,
                                 onUndoPreviousMatch = viewModel::undoPreviousMatch,
+                                resultDisplayMs = settings.resultDisplayMs,
                                 setupPending = state.setupPending,
                                 onDismissSetup = viewModel::dismissSetup,
                                 onRecordBoutResult = viewModel::recordBoutResult,
@@ -250,6 +266,8 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                         onChangeDuration = viewModel::setClockDuration,
                         onChangeDimAfter = viewModel::setDimAfter,
                         onChangeDimBrightness = viewModel::setDimBrightness,
+                        onChangeResultDisplay = viewModel::setResultDisplay,
+                        onChangeClockPageTimeout = viewModel::setClockPageTimeout,
                         onToggleFeeTracking = viewModel::setFeeTrackingEnabled,
                         onChangeDualFee = viewModel::setDualFee,
                         onChangeExhFee = viewModel::setExhFee,

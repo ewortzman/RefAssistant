@@ -55,6 +55,8 @@ fun SettingsScreen(
     onChangeDuration: (ClockType, Long) -> Unit,
     onChangeDimAfter: (Long) -> Unit,
     onChangeDimBrightness: (Int) -> Unit,
+    onChangeResultDisplay: (Long) -> Unit,
+    onChangeClockPageTimeout: (Long) -> Unit,
     onToggleFeeTracking: (Boolean) -> Unit,
     onChangeDualFee: (Int) -> Unit,
     onChangeExhFee: (Int) -> Unit,
@@ -191,6 +193,30 @@ fun SettingsScreen(
             )
         }
         item {
+            StepperRow(
+                label = "Show result",
+                valueText = if (settings.resultDisplayMs <= 0L) "Off" else "${settings.resultDisplayMs / 1000}s",
+                onMinus = {
+                    onChangeResultDisplay((settings.resultDisplayMs - RESULT_DISPLAY_STEP_MS).coerceAtLeast(0L))
+                },
+                onPlus = {
+                    onChangeResultDisplay((settings.resultDisplayMs + RESULT_DISPLAY_STEP_MS).coerceAtMost(RESULT_DISPLAY_MAX_MS))
+                }
+            )
+        }
+        item {
+            StepperRow(
+                label = "Clock return",
+                valueText = if (settings.clockPageTimeoutMs <= 0L) "Off" else "${settings.clockPageTimeoutMs / 1000}s",
+                onMinus = {
+                    onChangeClockPageTimeout((settings.clockPageTimeoutMs - CLOCK_RETURN_STEP_MS).coerceAtLeast(0L))
+                },
+                onPlus = {
+                    onChangeClockPageTimeout((settings.clockPageTimeoutMs + CLOCK_RETURN_STEP_MS).coerceAtMost(CLOCK_RETURN_MAX_MS))
+                }
+            )
+        }
+        item {
             Text(
                 text = "Fees",
                 style = MaterialTheme.typography.caption1,
@@ -289,6 +315,10 @@ private const val DIM_AFTER_MAX_MS = 60_000L
 private const val DIM_LEVEL_STEP = 5
 private const val DIM_LEVEL_MIN = 5
 private const val DIM_LEVEL_MAX = 50
+private const val RESULT_DISPLAY_STEP_MS = 1_000L
+private const val RESULT_DISPLAY_MAX_MS = 10_000L
+private const val CLOCK_RETURN_STEP_MS = 5_000L
+private const val CLOCK_RETURN_MAX_MS = 120_000L
 private const val DUAL_FEE_STEP = 100 // $1.00
 private const val DUAL_FEE_MAX = 100_000
 private const val EXH_FEE_STEP = 5 // $0.05

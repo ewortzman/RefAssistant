@@ -143,6 +143,9 @@ class MatchViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val interaction = MutableStateFlow(0L)
+
+    /** Increments on every touch/key/rotary input; used to restart idle timers. */
+    val interactionCount: StateFlow<Long> get() = interaction
     private val _dimmed = MutableStateFlow(false)
 
     /** True when a clock is running and the user has been idle for the configured dim delay. */
@@ -657,6 +660,14 @@ class MatchViewModel(
 
     fun setConfirmResetEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepo.setConfirmReset(enabled) }
+    }
+
+    fun setResultDisplay(ms: Long) {
+        viewModelScope.launch { settingsRepo.setResultDisplay(ms) }
+    }
+
+    fun setClockPageTimeout(ms: Long) {
+        viewModelScope.launch { settingsRepo.setClockPageTimeout(ms) }
     }
 
     fun setFeeTrackingEnabled(enabled: Boolean) {
