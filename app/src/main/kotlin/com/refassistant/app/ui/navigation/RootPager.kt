@@ -100,7 +100,10 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     LaunchedEffect(onClockPage, anyClockRunning, interactionCount, settings.clockPageTimeoutMs, isAmbient) {
         if (onClockPage && !anyClockRunning && !isAmbient && settings.clockPageTimeoutMs > 0) {
             delay(settings.clockPageTimeoutMs)
-            horizontalPagerState.animateScrollToPage(1)
+            // Launch from the composition-level scope: halfway through the scroll the pager's
+            // current page becomes home, which changes onClockPage and cancels this effect. A
+            // scroll running inside it would be cancelled mid-swipe.
+            scope.launch { horizontalPagerState.animateScrollToPage(1) }
         }
     }
 
