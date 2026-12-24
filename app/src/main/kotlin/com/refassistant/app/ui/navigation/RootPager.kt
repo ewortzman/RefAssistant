@@ -26,10 +26,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.refassistant.app.util.Haptics
 import com.refassistant.app.model.ClockType
 import com.refassistant.app.ui.clocks.ClockScreen
-import com.refassistant.app.ui.exhcounter.DualDetailScreen
+import com.refassistant.app.ui.exhcounter.DualLogHost
 import com.refassistant.app.ui.exhcounter.EventSummaryScreen
 import com.refassistant.app.ui.exhcounter.ExhCounterScreen
-import com.refassistant.app.ui.main.BoutOutcomePicker
 import com.refassistant.app.ui.main.MatchScreen
 import com.refassistant.app.ui.settings.SettingsGateScreen
 import com.refassistant.app.ui.settings.SettingsScreen
@@ -69,7 +68,8 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     var settingsOpen by remember { mutableStateOf(false) }
     var summaryOpen by remember { mutableStateOf(false) }
     var reviewDualIndex by remember { mutableStateOf<Int?>(null) }
-    var editingBoutIndex by remember { mutableStateOf<Int?>(null) }
+    // Dual whose log is open over the home screen (index just past the archived duals = active dual)
+    var homeLogIndex by remember { mutableStateOf<Int?>(null) }
     val verticalPagerState = rememberPagerState(initialPage = 0) { 3 }
     val horizontalPagerState = rememberPagerState(initialPage = 1) { 3 }
     val scope = rememberCoroutineScope()
@@ -86,7 +86,6 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
             if (page != 1) {
                 summaryOpen = false
                 reviewDualIndex = null
-                editingBoutIndex = null
             }
         }
     }
@@ -119,9 +118,7 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
     }
 
     BackHandler(enabled = settingsOpen || summaryOpen) {
-        if (editingBoutIndex != null) {
-            editingBoutIndex = null
-        } else if (reviewDualIndex != null) {
+        if (reviewDualIndex != null) {
             reviewDualIndex = null
         } else {
             settingsOpen = false
@@ -175,6 +172,14 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                                 onNextMatch = viewModel::nextMatch,
                                 onUndoPreviousMatch = viewModel::undoPreviousMatch,
                                 resultDisplayMs = settings.resultDisplayMs,
+                                canOpenDualLog = !state.currentWeight.isExhibition || state.eventHistory.isNotEmpty(),
+                                onOpenDualLog = {
+                                    homeLogIndex = if (state.currentWeight.isExhibition) {
+                                        state.eventHistory.lastIndex
+                                    } else {
+                                        state.eventHistory.size
+                                    }
+                                },
                                 setupPending = state.setupPending,
                                 onDismissSetup = viewModel::dismissSetup,
                                 onRecordBoutResult = viewModel::recordBoutResult,
@@ -208,24 +213,18 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
             1 -> {
                 val reviewDuals = state.reviewDuals
                 val reviewDual = reviewDualIndex?.let { reviewDuals.getOrNull(it) }
-                val editingBout = editingBoutIndex?.let { reviewDual?.results?.getOrNull(it) }
-                if (summaryOpen && !isAmbient && reviewDual != null && editingBout != null) {
-                    BoutOutcomePicker(
-                        title = "${editingBout.weight} result",
-                        skipLabel = "Cancel",
-                        onSelect = { winner, outcome ->
-                            viewModel.editDualResult(
-                                reviewDualIndex ?: 0, editingBoutIndex ?: 0, winner, outcome
-                            )
-                            editingBoutIndex = null
-                        },
-                        onSkip = { editingBoutIndex = null }
-                    )
-                } else if (summaryOpen && !isAmbient && reviewDual != null) {
-                    DualDetailScreen(
-                        number = (reviewDualIndex ?: 0) + 1,
+                if (summaryOpen && !isAmbient && reviewDual != null) {
+                    val dualIndex = reviewDualIndex ?: 0
+                    DualLogHost(
+                        number = dualIndex + 1,
                         dual = reviewDual,
-                        onEditBout = { editingBoutIndex = it },
+                        showScore = settings.teamScoreTrackingEnabled,
+                        flashMs = settings.resultDisplayMs,
+                        onEditBout = { bout, winner, outcome ->
+                            viewModel.editDualResult(dualIndex, bout, winner, outcome)
+                        },
+                        onAssessPenalty = { side, type -> viewModel.assessPenalty(dualIndex, side, type) },
+                        onRemovePenalty = { viewModel.removePenalty(dualIndex, it) },
                         onDismiss = { reviewDualIndex = null }
                     )
                 } else if (summaryOpen && !isAmbient) {
@@ -283,6 +282,30 @@ fun RootPager(viewModel: MatchViewModel, onExit: () -> Unit, isAmbient: Boolean 
                 }
             }
         }
+    }
+
+    // Dual log opened from the home screen's dual status section.
+    val homeLogDual = homeLogIndex?.let { index ->
+        if (index == state.eventHistory.size) state.activeDual else state.eventHistory.getOrNull(index)
+    }
+    if (homeLogIndex != null && homeLogDual != null && !isAmbient) {
+        val dualIndex = homeLogIndex ?: 0
+        DualLogHost(
+            number = dualIndex + 1,
+            dual = homeLogDual,
+            showScore = settings.teamScoreTrackingEnabled,
+            flashMs = settings.resultDisplayMs,
+            onEditBout = { bout, winner, outcome ->
+                viewModel.editDualResult(dualIndex, bout, winner, outcome)
+            },
+            onAssessPenalty = { side, type -> viewModel.assessPenalty(dualIndex, side, type) },
+            onRemovePenalty = { viewModel.removePenalty(dualIndex, it) },
+            onDismiss = { homeLogIndex = null }
+        )
+    }
+    // If the dual behind the open log disappears (or we go ambient), close the log.
+    LaunchedEffect(homeLogIndex, homeLogDual == null, isAmbient) {
+        if (homeLogIndex != null && (homeLogDual == null || isAmbient)) homeLogIndex = null
     }
 
     if (dimmed && !isAmbient) {
