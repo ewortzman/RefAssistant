@@ -35,6 +35,9 @@ import androidx.wear.compose.material.rememberScalingLazyListState
 import com.refassistant.app.model.BoutResult
 import com.refassistant.app.model.ChoiceSide
 import com.refassistant.app.model.DualSummary
+import com.refassistant.app.model.TeamPenalty
+import androidx.wear.compose.material.ChipDefaults
+import androidx.wear.compose.material.CompactChip
 import kotlinx.coroutines.launch
 
 private val RedTint = Color(0xFF4A2424)
@@ -50,7 +53,10 @@ private val GreenAccent = Color(0xFF69F0AE)
 fun DualDetailScreen(
     number: Int,
     dual: DualSummary,
+    showScore: Boolean,
     onEditBout: (Int) -> Unit,
+    onOpenPenalties: () -> Unit,
+    onPenaltyClick: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val listState = rememberScalingLazyListState()
@@ -87,17 +93,28 @@ fun DualDetailScreen(
                         color = Color.White,
                         textAlign = TextAlign.Center
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${dual.redTeamScore}", style = MaterialTheme.typography.caption1, color = RedAccent)
-                        Text("  -  ", style = MaterialTheme.typography.caption1, color = Color.Gray)
-                        Text("${dual.greenTeamScore}", style = MaterialTheme.typography.caption1, color = GreenAccent)
+                    if (showScore) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${dual.redTeamScore}", style = MaterialTheme.typography.caption1, color = RedAccent)
+                            Text("  -  ", style = MaterialTheme.typography.caption1, color = Color.Gray)
+                            Text("${dual.greenTeamScore}", style = MaterialTheme.typography.caption1, color = GreenAccent)
+                        }
                     }
                 }
             }
-            if (dual.results.isEmpty()) {
+            item {
+                CompactChip(
+                    onClick = onOpenPenalties,
+                    colors = ChipDefaults.secondaryChipColors(),
+                    label = {
+                        Text("Penalties", style = MaterialTheme.typography.caption1, textAlign = TextAlign.Center)
+                    }
+                )
+            }
+            if (dual.results.isEmpty() && dual.penalties.isEmpty()) {
                 item {
                     Text(
-                        text = "No bout detail recorded",
+                        text = if (dual.inProgress) "No bouts yet" else "No bout detail recorded",
                         style = MaterialTheme.typography.caption1,
                         color = Color.Gray,
                         textAlign = TextAlign.Center,
@@ -105,10 +122,56 @@ fun DualDetailScreen(
                     )
                 }
             } else {
-                dual.results.forEachIndexed { index, result ->
-                    item { BoutCard(result, onClick = { onEditBout(index) }) }
+                // Bouts in order, with each penalty placed after the bouts completed when assessed.
+                val bouts = dual.results.size
+                for (position in 0..bouts) {
+                    dual.penalties.forEachIndexed { penaltyIndex, penalty ->
+                        if (penalty.afterBouts.coerceAtMost(bouts) == position) {
+                            item { PenaltyCard(penalty, onClick = { onPenaltyClick(penaltyIndex) }) }
+                        }
+                    }
+                    if (position < bouts) {
+                        item { BoutCard(dual.results[position], onClick = { onEditBout(position) }) }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PenaltyCard(penalty: TeamPenalty, onClick: () -> Unit) {
+    val isRed = penalty.side == ChoiceSide.RED
+    val tint = if (isRed) RedTint else GreenTint
+    val accent = if (isRed) RedAccent else GreenAccent
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+        backgroundPainter = CardDefaults.cardBackgroundPainter(
+            startBackgroundColor = tint,
+            endBackgroundColor = tint
+        ),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text(
+                text = penalty.type.fullName,
+                style = MaterialTheme.typography.caption1,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth(0.7f)
+            )
+            Text(
+                text = penalty.type.valueLabel,
+                style = MaterialTheme.typography.title2,
+                color = accent,
+                modifier = Modifier
+                    .align(if (isRed) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 6.dp)
+            )
         }
     }
 }

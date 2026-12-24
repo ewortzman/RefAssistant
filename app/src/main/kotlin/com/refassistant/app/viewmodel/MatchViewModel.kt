@@ -13,6 +13,9 @@ import com.refassistant.app.data.SettingsRepository
 import com.refassistant.app.model.AppSettings
 import com.refassistant.app.model.BoutOutcome
 import com.refassistant.app.model.BoutResult
+import com.refassistant.app.model.PenaltyType
+import com.refassistant.app.model.TeamPenalty
+import com.refassistant.app.model.pointsFor
 import com.refassistant.app.model.greenScore
 import com.refassistant.app.model.redScore
 import com.refassistant.app.model.ChoiceParity
@@ -80,6 +83,7 @@ data class MatchUiState(
     val choiceWinnerTook: ChoiceParity = ChoiceParity.ODD,
     val choicePrompted: Boolean = false,
     val boutResults: List<BoutResult> = emptyList(),
+    val penalties: List<TeamPenalty> = emptyList(),
     val dualStartedAtEpochMs: Long = 0L,
     val eventHistory: List<DualSummary> = emptyList(),
     val eventStartedAtEpochMs: Long = 0L,
@@ -94,14 +98,14 @@ data class MatchUiState(
         get() = matchOrder.size
 
     /** Team scores are derived from the bout log (single source of truth). */
-    val redTeamScore: Int get() = boutResults.redScore()
-    val greenTeamScore: Int get() = boutResults.greenScore()
+    val redTeamScore: Int get() = boutResults.redScore() + penalties.pointsFor(ChoiceSide.RED)
+    val greenTeamScore: Int get() = boutResults.greenScore() + penalties.pointsFor(ChoiceSide.GREEN)
 
-    /** Completed duals plus the active dual (if it has any results), for the review screens. */
-    val reviewDuals: List<DualSummary>
+    /** The dual in progress as a summary (null in Exhibition). */
+    val activeDual: DualSummary?
         get() {
-            if (currentWeight.isExhibition || boutResults.isEmpty()) return eventHistory
-            return eventHistory + DualSummary(
+            if (currentWeight.isExhibition) return null
+            return DualSummary(
                 format = weightFormat,
                 startingWeight = matchOrder.firstOrNull()?.label ?: "?",
                 boutsCompleted = boutResults.size,
@@ -111,8 +115,20 @@ data class MatchUiState(
                 startedAtEpochMs = dualStartedAtEpochMs,
                 endedAtEpochMs = dualStartedAtEpochMs,
                 results = boutResults,
+                penalties = penalties,
                 inProgress = true
             )
+        }
+
+    /** Completed duals plus the active dual once it has a result or penalty, for review. */
+    val reviewDuals: List<DualSummary>
+        get() {
+            val active = activeDual
+            return if (active != null && (active.results.isNotEmpty() || active.penalties.isNotEmpty())) {
+                eventHistory + active
+            } else {
+                eventHistory
+            }
         }
 
     val choiceForCurrentBout: ChoiceSide
@@ -301,6 +317,7 @@ class MatchViewModel(
                 choiceWinnerTook = ChoiceParity.ODD,
                 choicePrompted = false,
                 boutResults = emptyList(),
+                penalties = emptyList(),
                 dualStartedAtEpochMs = if (format == WeightFormat.EXH) it.dualStartedAtEpochMs else now,
                 eventStartedAtEpochMs = if (it.eventStartedAtEpochMs == 0L) now else it.eventStartedAtEpochMs
             )
@@ -327,7 +344,8 @@ class MatchViewModel(
                 greenTeamScore = state.greenTeamScore,
                 startedAtEpochMs = startedAt,
                 endedAtEpochMs = now,
-                results = state.boutResults
+                results = state.boutResults,
+                penalties = state.penalties
             )
             state.copy(
                 eventHistory = state.eventHistory + summary,
@@ -343,6 +361,7 @@ class MatchViewModel(
                 choiceWinnerTook = ChoiceParity.ODD,
                 choicePrompted = false,
                 boutResults = emptyList(),
+                penalties = emptyList(),
                 dualStartedAtEpochMs = 0L
             )
         }
@@ -424,14 +443,47 @@ class MatchViewModel(
             val results = dual.results.toMutableList().also {
                 it[boutIndex] = BoutResult(old.weight, winner, outcome)
             }
-            val updated = dual.copy(
-                results = results,
-                redTeamScore = results.redScore(),
-                greenTeamScore = results.greenScore()
-            )
+            val updated = dual.rescored(results = results)
             state.copy(
                 eventHistory = state.eventHistory.toMutableList().also { it[dualIndex] = updated }
             )
+        }
+    }
+
+    /**
+     * Assess a team penalty on the dual at [dualIndex] (the index just past the archived duals is
+     * the active dual). It is positioned after the bouts completed so far.
+     */
+    fun assessPenalty(dualIndex: Int, side: ChoiceSide, type: PenaltyType) {
+        _uiState.update { state ->
+            if (dualIndex == state.eventHistory.size) {
+                if (state.currentWeight.isExhibition) return@update state
+                return@update state.copy(
+                    penalties = state.penalties + TeamPenalty(side, type, state.boutResults.size)
+                )
+            }
+            val dual = state.eventHistory.getOrNull(dualIndex) ?: return@update state
+            val updated = dual.rescored(
+                penalties = dual.penalties + TeamPenalty(side, type, dual.results.size)
+            )
+            state.copy(eventHistory = state.eventHistory.toMutableList().also { it[dualIndex] = updated })
+        }
+    }
+
+    fun removePenalty(dualIndex: Int, penaltyIndex: Int) {
+        _uiState.update { state ->
+            if (dualIndex == state.eventHistory.size) {
+                if (penaltyIndex !in state.penalties.indices) return@update state
+                return@update state.copy(
+                    penalties = state.penalties.toMutableList().also { it.removeAt(penaltyIndex) }
+                )
+            }
+            val dual = state.eventHistory.getOrNull(dualIndex) ?: return@update state
+            if (penaltyIndex !in dual.penalties.indices) return@update state
+            val updated = dual.rescored(
+                penalties = dual.penalties.toMutableList().also { it.removeAt(penaltyIndex) }
+            )
+            state.copy(eventHistory = state.eventHistory.toMutableList().also { it[dualIndex] = updated })
         }
     }
 

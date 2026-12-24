@@ -67,3 +67,40 @@ fun ResultFlashScreen(flash: ResultFlash, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** A penalty that was just assessed, shown briefly so the right button can be confirmed. */
+data class PenaltyFlash(
+    val side: ChoiceSide,
+    val type: com.refassistant.app.model.PenaltyType
+)
+
+/** Full-screen confirmation of an assessed penalty. Tap to dismiss early. */
+@Composable
+fun PenaltyFlashScreen(flash: PenaltyFlash, onDismiss: () -> Unit) {
+    val isRed = flash.side == ChoiceSide.RED
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (isRed) RedTint else GreenTint)
+            .clickable(onClick = onDismiss),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = if (isRed) "Red" else "Green",
+            style = MaterialTheme.typography.title3,
+            color = if (isRed) RedAccent else GreenAccent
+        )
+        Text(
+            text = flash.type.fullName,
+            style = MaterialTheme.typography.title3,
+            color = Color.White,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = flash.type.valueLabel,
+            style = MaterialTheme.typography.display2,
+            color = if (isRed) RedAccent else GreenAccent
+        )
+    }
+}

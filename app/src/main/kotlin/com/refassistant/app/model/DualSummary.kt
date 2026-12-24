@@ -14,8 +14,20 @@ data class DualSummary(
     val startedAtEpochMs: Long,
     val endedAtEpochMs: Long,
     val results: List<BoutResult> = emptyList(),
+    val penalties: List<TeamPenalty> = emptyList(),
     /** True for the dual currently being run (not persisted; built on demand for review). */
     val inProgress: Boolean = false
 ) {
     val durationMs: Long get() = endedAtEpochMs - startedAtEpochMs
+
+    /** Copy with new bout results and/or penalties and the team scores recomputed from them. */
+    fun rescored(
+        results: List<BoutResult> = this.results,
+        penalties: List<TeamPenalty> = this.penalties
+    ): DualSummary = copy(
+        results = results,
+        penalties = penalties,
+        redTeamScore = results.redScore() + penalties.pointsFor(ChoiceSide.RED),
+        greenTeamScore = results.greenScore() + penalties.pointsFor(ChoiceSide.GREEN)
+    )
 }

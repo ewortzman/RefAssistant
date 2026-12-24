@@ -2,6 +2,7 @@ package com.refassistant.app.ui.main
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,8 @@ fun MatchScreen(
     onNextMatch: () -> Unit,
     onUndoPreviousMatch: () -> Unit,
     resultDisplayMs: Long = 3_000L,
+    canOpenDualLog: Boolean = false,
+    onOpenDualLog: () -> Unit = {},
     setupPending: Boolean = false,
     onDismissSetup: () -> Unit = {},
     onRecordBoutResult: (ChoiceSide, BoutOutcome) -> Unit,
@@ -232,6 +235,17 @@ fun MatchScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            // Dual status section (bout counter, score, format): tap to open the dual's log.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = if (canOpenDualLog && !isAmbient) {
+                    Modifier
+                        .clickable(onClick = onOpenDualLog)
+                        .padding(horizontal = 16.dp, vertical = 2.dp)
+                } else {
+                    Modifier
+                }
+            ) {
             if (boutNumber > 0) {
                 Text(
                     text = "Bout $boutNumber / $totalBouts",
@@ -291,6 +305,7 @@ fun MatchScreen(
                 style = MaterialTheme.typography.caption1,
                 color = if (isAmbient) Color.DarkGray else Color.Gray
             )
+            }
 
             Spacer(modifier = Modifier.height(2.dp))
 
